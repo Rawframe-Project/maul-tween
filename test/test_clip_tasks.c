@@ -1451,6 +1451,100 @@ static void TestLayeredFit(void)
     mtwnDestroyContext(context);
 }
 
+// A clip of eight scalar tracks, slots 0 to 7, each from 0 to 1 over 1 s.
+static mtwnClipId EightTracks(mtwnContext* context)
+{
+    mtwnClipDef clipDef = mtwnDefaultClipDef();
+    mtwnClipId clip;
+    CHECK(mtwnCreateClip(context, &clipDef, &clip) == mtwn_success, "a clip");
+    mtwnKeyframe keys[2];
+    memset(keys, 0, sizeof keys);
+    keys[1].offset = 1.0;
+    keys[1].value.x = 1.0f;
+    keys[0].easing = keys[1].easing = mtwnMakeLinearEasing();
+    uint32_t tracks = 0;
+    for (uint32_t slot = 0; slot < 8; ++slot)
+    {
+        mtwnClipTrackDef track = mtwnDefaultClipTrackDef();
+        track.slot = slot;
+        track.keyframes = keys;
+        track.keyframeCount = 2;
+        track.timing.duration = 1.0;
+        mtwnNode node = 0;
+        tracks += mtwnClip_AddTrack(context, clip, &track, &node) == mtwn_success;
+    }
+    CHECK(tracks == 8, "its tracks");
+    CHECK(mtwnClip_Seal(context, clip) == mtwn_success, "sealed");
+    return clip;
+}
+
+// Track results of a group past its staging: a context of 16 bindings
+// stages 2 results a group, and two players of the clip above at half
+// weight both bind the same eight targets, so neither binding is alone on
+// its target and each player stages eight. A player whose results run out
+// is put back as it was and played again by the serial pass. The twin
+// without a task system writes the same bits to every target.
+static void TestTracksRunOut(void)
+{
+    mtwnContext* contexts[2] = {NULL, NULL};
+    mtwnTargetId targets[2][8];
+    for (int k = 0; k < 2; ++k)
+    {
+        mtwnContextDef def = mtwnDefaultContextDef();
+        def.bindingCapacity = 16;
+        def.enqueueTask = k == 1 ? RunAtOnce : NULL;
+        def.finishTask = k == 1 ? WaitForNothing : NULL;
+        CHECK(mtwnCreateContext(&def, &contexts[k]) == mtwn_success, "a context");
+        mtwnBinding bindings[8];
+        for (uint32_t slot = 0; slot < 8; ++slot)
+        {
+            CHECK(mtwnCreateTarget(contexts[k], mtwn_valueScalar, (mtwnVec4){0},
+                                   &targets[k][slot]) == mtwn_success,
+                  "a target");
+            bindings[slot] = mtwnMakeBinding(slot, targets[k][slot]);
+            bindings[slot].weight = 0.5f;
+        }
+        mtwnClipId clip = EightTracks(contexts[k]);
+        for (int p = 0; p < 2; ++p)
+        {
+            mtwnClipPlayerDef play = mtwnDefaultClipPlayerDef();
+            play.clip = clip;
+            play.bindings = bindings;
+            play.bindingCount = 8;
+            play.keep = true;
+            mtwnPlayerId id = {0, 0};
+            CHECK(mtwnCreateClipPlayer(contexts[k], &play, &id) == mtwn_success, "a player");
+        }
+    }
+    uint32_t differences = 0;
+    float last = 0.0f;
+    for (int step = 0; step < 4; ++step)
+    {
+        for (int k = 0; k < 2; ++k)
+        {
+            Step(contexts[k], 0.1 * step);
+        }
+        for (uint32_t slot = 0; slot < 8; ++slot)
+        {
+            mtwnVec4 values[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                CHECK(mtwnTarget_GetValue(contexts[k], targets[k][slot], &values[k]) ==
+                          mtwn_success,
+                      "a value");
+            }
+            differences += Same(values[0], values[1]) ? 0u : 1u;
+            last = values[0].x;
+        }
+    }
+    CHECK(differences == 0, "every target the same bits, with groups as without");
+    CHECK(last > 0.0f, "the players moved their targets");
+    for (int k = 0; k < 2; ++k)
+    {
+        mtwnDestroyContext(contexts[k]);
+    }
+}
+
 // With no argument, the fixed cases; with "twins", the random scripts on
 // twin contexts, the nightly run's; with "threads", every seed of the
 // groups on real threads, the dense test's.
@@ -1484,6 +1578,7 @@ int main(int argc, char** argv)
     TestStaleAloneAfterWriter();
     TestExactFit();
     TestStagingBounds();
+    TestTracksRunOut();
     TestOneTimeOrder();
     TestThreads(43);
     TestDeepThreads(51);
