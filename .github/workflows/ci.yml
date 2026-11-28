@@ -35,7 +35,7 @@ env:
 jobs:
   # Whether anything beyond documentation changed; the builds skip when not.
   changes:
-    uses: Rawframe-Project/.github/.github/workflows/changes.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/changes.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       pull-requests: read
 
@@ -50,10 +50,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: Rawframe-Project/.github/.github/actions/docs-check@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+      - uses: Rawframe-Project/.github/.github/actions/docs-check@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
 
   zizmor:
-    uses: Rawframe-Project/.github/.github/workflows/zizmor.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/zizmor.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       contents: read
 
@@ -68,7 +68,7 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    container: ghcr.io/rawframe-project/ci-cpp:2026.10.7@sha256:08c846597243dc000c83d6c008d078a8c3fabf8633d83963d46c0e6d02c2577e
+    container: ghcr.io/rawframe-project/ci-cpp:2026.11.28@sha256:520083ea5bca308d4a29af7af7d14231d666b1bebbecec307086b548251ce61a
     permissions:
       contents: read
     steps:
@@ -168,7 +168,7 @@ jobs:
           - { preset: linux-arm64-gcc-14, runner: ubuntu-24.04-arm }
           - { preset: macos-clang, runner: macos-15 }
           - { preset: windows-clang-cl, runner: windows-2025 }
-    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       contents: read
     with:
@@ -182,7 +182,7 @@ jobs:
   nightly:
     needs: changes
     if: github.event_name != 'pull_request' && needs.changes.outputs.code == 'true'
-    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/cpp.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       contents: read
     with:
@@ -216,14 +216,16 @@ jobs:
   # main and the nightly run minimize it with the fuzzer's merge and save
   # it when they found nothing, and a pull request only reads it. The cache
   # is not secret: a fork's pull request can restore it. tools/fuzz_target.sh
-  # runs the target and reports a finding without its input; nothing a run
-  # finds, logs or keeps is uploaded.
+  # runs the target and reports a finding without its input, and seals the
+  # finding and the log with age to the maintainers' key
+  # (tools/fuzz_recipient.txt); a failed run uploads only that sealed file,
+  # kept 7 days, which only the key's holder can open.
   fuzz:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    container: ghcr.io/rawframe-project/ci-cpp:2026.10.7@sha256:08c846597243dc000c83d6c008d078a8c3fabf8633d83963d46c0e6d02c2577e
+    container: ghcr.io/rawframe-project/ci-cpp:2026.11.28@sha256:520083ea5bca308d4a29af7af7d14231d666b1bebbecec307086b548251ce61a
     permissions:
       contents: read
     strategy:
@@ -281,6 +283,14 @@ jobs:
         with:
           path: out/corpus
           key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+      - name: Sealed findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-sealed-${{ matrix.target }}
+          path: out/fuzz-sealed/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The library and its tests under Emscripten and Node, and the size of
   # the static library. The CI image has no Emscripten, so this job uses
@@ -337,7 +347,7 @@ jobs:
   prune-caches:
     needs: [build, nightly, fuzz]
     if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    uses: Rawframe-Project/.github/.github/workflows/cache-prune.yml@e97877376e70afeb52eedb2e42c7a3e39a48ebbf # v0.0.58
+    uses: Rawframe-Project/.github/.github/workflows/cache-prune.yml@45596595d64ad77c8f4b42af42f4ebe712682f0f # v0.0.62
     permissions:
       actions: write
 
