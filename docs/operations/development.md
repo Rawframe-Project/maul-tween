@@ -68,9 +68,10 @@ The rivals' code and Chromium run only through `tools/oracle/run-in-container.sh
 
 - `fetch` runs on the host and only downloads. It gets each package by `npm pack` at its pinned version, which runs none of its scripts, and CSS Color 4's sample files, and refuses any whose hash is not the pinned one.
 - `rivals` runs the oracle on what was fetched. `rivals --check` compares its output with `test/generated` instead.
+- `fetch-chromium` runs on the host and only downloads too: the Chrome for Testing 153.0.8010.12 zip that Playwright 1.63.0 caches as Chromium 1243, refused unless its hash is the pinned one, unpacked where `chromium` reads it.
 - `chromium PAGE.html` loads one local page in Playwright 1.63.0's Chromium 1243 and prints the text of its `#out` once that starts with `DONE`. That is how a claim about what Chrome computes is checked.
 
-Each run is a throwaway container from an image pinned by digest. It has no network, a read-only root, every capability dropped, no new privileges, an unprivileged user, and bounded memory, CPUs and processes. The script, the packages, the committed headers, the page and the browser are mounted read-only. The only writable mounts are an empty output folder and a `/tmp` in memory. The wrapper prints the output folder; copy its headers into `test/generated` by hand and review the diff. Nothing the rivals run is kept in the repository or linked into the library. Fetching needs the network, so CI runs none of this.
+Each run is a throwaway container from an image pinned by digest. It has no network, a read-only root, every capability dropped, no new privileges, an unprivileged user, and bounded memory, CPUs and processes. The script, the packages, the committed headers, the page and the browser are mounted read-only. The only writable mounts are an empty output folder and a `/tmp` in memory. The wrapper prints the output folder; copy its headers into `test/generated` by hand and review the diff. Nothing the rivals run is kept in the repository or linked into the library. CI runs one of them: the nightly `chromium` job fetches the browser and runs `tools/oracle/timing_page.py`'s page ([checks.md](checks.md)). The rivals stay by hand.
 
 ## Code size
 
