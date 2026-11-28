@@ -211,7 +211,8 @@ jobs:
       - name: Timing against Chromium
         run: |
           python3 tools/oracle/timing_page.py write "$RUNNER_TEMP/page"
-          MTWN_CHROMIUM_DIR="$RUNNER_TEMP/chromium-1243"             tools/oracle/run-in-container.sh chromium "$RUNNER_TEMP/page/timing.html" > "$RUNNER_TEMP/page.log"
+          MTWN_CHROMIUM_DIR="$RUNNER_TEMP/chromium-1243" \
+            tools/oracle/run-in-container.sh chromium "$RUNNER_TEMP/page/timing.html" > "$RUNNER_TEMP/page.log"
           out=$(sed -n 's/^run-in-container: the page.s text is also in //p' "$RUNNER_TEMP/page.log")
           [ -n "$out" ] || { tail -n 5 "$RUNNER_TEMP/page.log"; exit 1; }
           python3 tools/oracle/timing_page.py compare "$out/timing.txt"

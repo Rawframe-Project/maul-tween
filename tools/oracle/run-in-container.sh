@@ -45,7 +45,8 @@ chromium_url=https://storage.googleapis.com/chrome-for-testing-public/153.0.8010
 chromium_sha256=8aac35011c18f6e2d10696154af89a5728ac2ddd6dc6fad24ffdf243c3fcfd5a
 
 usage() {
-    echo "usage: tools/oracle/run-in-container.sh fetch | fetch-chromium | rivals [--check] |"         "chromium PAGE.html" >&2
+    echo "usage: tools/oracle/run-in-container.sh fetch | fetch-chromium | rivals [--check] |" \
+        "chromium PAGE.html" >&2
     exit 2
 }
 
