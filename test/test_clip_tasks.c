@@ -1451,104 +1451,103 @@ static void TestLayeredFit(void)
     mtwnDestroyContext(context);
 }
 
-// With no argument, the fixed cases; with "twins", the random scripts on
-// twin contexts, the nightly run's; with "threads", every seed of the
-// groups on real threads, the dense test's.
-// A clip of an endless timeline of 10 ms iterations holding 100 marks:
-// each update past an iteration crosses every mark.
-static mtwnClipId Marks(mtwnContext* context)
+// A clip of eight scalar tracks, slots 0 to 7, each from 0 to 1 over 1 s.
+static mtwnClipId EightTracks(mtwnContext* context)
 {
     mtwnClipDef clipDef = mtwnDefaultClipDef();
-    clipDef.nodeCapacity = 120;
     mtwnClipId clip;
     CHECK(mtwnCreateClip(context, &clipDef, &clip) == mtwn_success, "a clip");
-    mtwnClipTimelineDef timeline = mtwnDefaultClipTimelineDef();
-    timeline.timing.duration = 0.01;
-    timeline.timing.iterations = HUGE_VAL;
-    timeline.timing.fill = mtwn_fillBoth;
-    // Its own duration: marks give the children none.
-    timeline.autoDuration = false;
-    mtwnNode parent = 0;
-    CHECK(mtwnClip_AddTimeline(context, clip, &timeline, &parent) == mtwn_success, "a timeline");
-    uint32_t marks = 0;
-    for (uint32_t key = 1; key <= 100; ++key)
+    mtwnKeyframe keys[2];
+    memset(keys, 0, sizeof keys);
+    keys[1].offset = 1.0;
+    keys[1].value.x = 1.0f;
+    keys[0].easing = keys[1].easing = mtwnMakeLinearEasing();
+    uint32_t tracks = 0;
+    for (uint32_t slot = 0; slot < 8; ++slot)
     {
-        mtwnPosition at = {0};
-        at.offset = (key - 0.5) * 1e-4;
+        mtwnClipTrackDef track = mtwnDefaultClipTrackDef();
+        track.slot = slot;
+        track.keyframes = keys;
+        track.keyframeCount = 2;
+        track.timing.duration = 1.0;
         mtwnNode node = 0;
-        marks += mtwnClip_AddMark(context, clip, parent, at, key, &node) == mtwn_success;
+        tracks += mtwnClip_AddTrack(context, clip, &track, &node) == mtwn_success;
     }
-    CHECK(marks == 100, "its marks");
+    CHECK(tracks == 8, "its tracks");
     CHECK(mtwnClip_Seal(context, clip) == mtwn_success, "sealed");
     return clip;
 }
 
-// Records of a group past its staging, with a queue that holds them all:
-// 256 players of no binding, 16 a group, each crossing 100 marks an update,
-// stage more than the 1,024 records a group holds, so a player whose
-// records run out is put back as it was and played again by the serial
-// pass. The twin without a task system gets the same records in the same
-// order, and drops none.
-static void TestRecordsRunOut(void)
+// Track results of a group past its staging: a context of 16 bindings
+// stages 2 results a group, and two players of the clip above at half
+// weight both bind the same eight targets, so neither binding is alone on
+// its target and each player stages eight. A player whose results run out
+// is put back as it was and played again by the serial pass. The twin
+// without a task system writes the same bits to every target.
+static void TestTracksRunOut(void)
 {
-    enum
-    {
-        s_markPlayers = 256,
-        s_markCapacity = 32768,
-    };
-    static mtwnEvent records[2][s_markCapacity];
     mtwnContext* contexts[2] = {NULL, NULL};
+    mtwnTargetId targets[2][8];
     for (int k = 0; k < 2; ++k)
     {
         mtwnContextDef def = mtwnDefaultContextDef();
-        def.playerCapacity = s_markPlayers;
-        def.eventCapacity = s_markCapacity;
+        def.bindingCapacity = 16;
         def.enqueueTask = k == 1 ? RunAtOnce : NULL;
         def.finishTask = k == 1 ? WaitForNothing : NULL;
         CHECK(mtwnCreateContext(&def, &contexts[k]) == mtwn_success, "a context");
-        mtwnClipId clip = Marks(contexts[k]);
-        uint32_t made = 0;
-        for (uint32_t p = 0; p < s_markPlayers; ++p)
+        mtwnBinding bindings[8];
+        for (uint32_t slot = 0; slot < 8; ++slot)
+        {
+            CHECK(mtwnCreateTarget(contexts[k], mtwn_valueScalar, (mtwnVec4){0},
+                                   &targets[k][slot]) == mtwn_success,
+                  "a target");
+            bindings[slot] = mtwnMakeBinding(slot, targets[k][slot]);
+            bindings[slot].weight = 0.5f;
+        }
+        mtwnClipId clip = EightTracks(contexts[k]);
+        for (int p = 0; p < 2; ++p)
         {
             mtwnClipPlayerDef play = mtwnDefaultClipPlayerDef();
             play.clip = clip;
+            play.bindings = bindings;
+            play.bindingCount = 8;
             play.keep = true;
             mtwnPlayerId id = {0, 0};
-            made += mtwnCreateClipPlayer(contexts[k], &play, &id) == mtwn_success;
+            CHECK(mtwnCreateClipPlayer(contexts[k], &play, &id) == mtwn_success, "a player");
         }
-        CHECK(made == s_markPlayers, "every player");
     }
     uint32_t differences = 0;
-    uint32_t most = 0;
-    uint64_t droppedAll = 0;
-    for (int step = 0; step < 6; ++step)
+    float last = 0.0f;
+    for (int step = 0; step < 4; ++step)
     {
-        uint32_t counts[2] = {0, 0};
-        uint64_t dropped[2] = {0, 0};
         for (int k = 0; k < 2; ++k)
         {
-            Step(contexts[k], 0.016 * step);
-            CHECK(mtwnContext_ReadEvents(contexts[k], records[k], s_markCapacity, &counts[k],
-                                         &dropped[k]) == mtwn_success,
-                  "the records");
+            Step(contexts[k], 0.1 * step);
         }
-        differences += counts[0] != counts[1] || dropped[0] != dropped[1] ? 1u : 0u;
-        for (uint32_t i = 0; i < counts[0] && i < counts[1]; ++i)
+        for (uint32_t slot = 0; slot < 8; ++slot)
         {
-            differences += SameRecord(&records[0][i], &records[1][i]) ? 0u : 1u;
+            mtwnVec4 values[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                CHECK(mtwnTarget_GetValue(contexts[k], targets[k][slot], &values[k]) ==
+                          mtwn_success,
+                      "a value");
+            }
+            differences += Same(values[0], values[1]) ? 0u : 1u;
+            last = values[0].x;
         }
-        most = counts[0] > most ? counts[0] : most;
-        droppedAll += dropped[0] + dropped[1];
     }
-    CHECK(differences == 0, "the same records in the same order, with groups as without");
-    CHECK(most > 16u * 1024u && droppedAll == 0,
-          "more records an update than the groups stage, none dropped");
+    CHECK(differences == 0, "every target the same bits, with groups as without");
+    CHECK(last > 0.0f, "the players moved their targets");
     for (int k = 0; k < 2; ++k)
     {
         mtwnDestroyContext(contexts[k]);
     }
 }
 
+// With no argument, the fixed cases; with "twins", the random scripts on
+// twin contexts, the nightly run's; with "threads", every seed of the
+// groups on real threads, the dense test's.
 int main(int argc, char** argv)
 {
     bool twins = argc == 2 && strcmp(argv[1], "twins") == 0;
@@ -1579,7 +1578,7 @@ int main(int argc, char** argv)
     TestStaleAloneAfterWriter();
     TestExactFit();
     TestStagingBounds();
-    TestRecordsRunOut();
+    TestTracksRunOut();
     TestOneTimeOrder();
     TestThreads(43);
     TestDeepThreads(51);
