@@ -1454,6 +1454,101 @@ static void TestLayeredFit(void)
 // With no argument, the fixed cases; with "twins", the random scripts on
 // twin contexts, the nightly run's; with "threads", every seed of the
 // groups on real threads, the dense test's.
+// A clip of an endless timeline of 10 ms iterations holding 100 marks:
+// each update past an iteration crosses every mark.
+static mtwnClipId Marks(mtwnContext* context)
+{
+    mtwnClipDef clipDef = mtwnDefaultClipDef();
+    clipDef.nodeCapacity = 120;
+    mtwnClipId clip;
+    CHECK(mtwnCreateClip(context, &clipDef, &clip) == mtwn_success, "a clip");
+    mtwnClipTimelineDef timeline = mtwnDefaultClipTimelineDef();
+    timeline.timing.duration = 0.01;
+    timeline.timing.iterations = HUGE_VAL;
+    timeline.timing.fill = mtwn_fillBoth;
+    // Its own duration: marks give the children none.
+    timeline.autoDuration = false;
+    mtwnNode parent = 0;
+    CHECK(mtwnClip_AddTimeline(context, clip, &timeline, &parent) == mtwn_success, "a timeline");
+    uint32_t marks = 0;
+    for (uint32_t key = 1; key <= 100; ++key)
+    {
+        mtwnPosition at = {0};
+        at.offset = (key - 0.5) * 1e-4;
+        mtwnNode node = 0;
+        marks += mtwnClip_AddMark(context, clip, parent, at, key, &node) == mtwn_success;
+    }
+    CHECK(marks == 100, "its marks");
+    CHECK(mtwnClip_Seal(context, clip) == mtwn_success, "sealed");
+    return clip;
+}
+
+// Records of a group past its staging, with a queue that holds them all:
+// 256 players of no binding, 16 a group, each crossing 100 marks an update,
+// stage more than the 1,024 records a group holds, so a player whose
+// records run out is put back as it was and played again by the serial
+// pass. The twin without a task system gets the same records in the same
+// order, and drops none.
+static void TestRecordsRunOut(void)
+{
+    enum
+    {
+        s_markPlayers = 256,
+        s_markCapacity = 32768,
+    };
+    static mtwnEvent records[2][s_markCapacity];
+    mtwnContext* contexts[2] = {NULL, NULL};
+    for (int k = 0; k < 2; ++k)
+    {
+        mtwnContextDef def = mtwnDefaultContextDef();
+        def.playerCapacity = s_markPlayers;
+        def.eventCapacity = s_markCapacity;
+        def.enqueueTask = k == 1 ? RunAtOnce : NULL;
+        def.finishTask = k == 1 ? WaitForNothing : NULL;
+        CHECK(mtwnCreateContext(&def, &contexts[k]) == mtwn_success, "a context");
+        mtwnClipId clip = Marks(contexts[k]);
+        uint32_t made = 0;
+        for (uint32_t p = 0; p < s_markPlayers; ++p)
+        {
+            mtwnClipPlayerDef play = mtwnDefaultClipPlayerDef();
+            play.clip = clip;
+            play.keep = true;
+            mtwnPlayerId id = {0, 0};
+            made += mtwnCreateClipPlayer(contexts[k], &play, &id) == mtwn_success;
+        }
+        CHECK(made == s_markPlayers, "every player");
+    }
+    uint32_t differences = 0;
+    uint32_t most = 0;
+    uint64_t droppedAll = 0;
+    for (int step = 0; step < 6; ++step)
+    {
+        uint32_t counts[2] = {0, 0};
+        uint64_t dropped[2] = {0, 0};
+        for (int k = 0; k < 2; ++k)
+        {
+            Step(contexts[k], 0.016 * step);
+            CHECK(mtwnContext_ReadEvents(contexts[k], records[k], s_markCapacity, &counts[k],
+                                         &dropped[k]) == mtwn_success,
+                  "the records");
+        }
+        differences += counts[0] != counts[1] || dropped[0] != dropped[1] ? 1u : 0u;
+        for (uint32_t i = 0; i < counts[0] && i < counts[1]; ++i)
+        {
+            differences += SameRecord(&records[0][i], &records[1][i]) ? 0u : 1u;
+        }
+        most = counts[0] > most ? counts[0] : most;
+        droppedAll += dropped[0] + dropped[1];
+    }
+    CHECK(differences == 0, "the same records in the same order, with groups as without");
+    CHECK(most > 16u * 1024u && droppedAll == 0,
+          "more records an update than the groups stage, none dropped");
+    for (int k = 0; k < 2; ++k)
+    {
+        mtwnDestroyContext(contexts[k]);
+    }
+}
+
 int main(int argc, char** argv)
 {
     bool twins = argc == 2 && strcmp(argv[1], "twins") == 0;
@@ -1484,6 +1579,7 @@ int main(int argc, char** argv)
     TestStaleAloneAfterWriter();
     TestExactFit();
     TestStagingBounds();
+    TestRecordsRunOut();
     TestOneTimeOrder();
     TestThreads(43);
     TestDeepThreads(51);
