@@ -111,8 +111,13 @@ static bool Holds(const mtwnTiming* t, const mtwnTimingResult* r)
         return ok && isnan(r->transformedProgress);
     }
     double s = t->iterationStart;
+    // Past the iterations' end only where Level 1's before phase puts the
+    // active time past the active duration: a negative delay the end time
+    // cuts short.
+    bool past =
+        t->playbackRate > 0.0 && r->phase == mtwn_phaseBefore && r->activeTime > r->activeDuration;
     ok = ok && Within(r->simpleProgress, 0.0, 1.0) &&
-         Within(r->overallProgress, s, s + t->iterations) &&
+         Within(r->overallProgress, s, past ? HUGE_VAL : s + t->iterations) &&
          r->directedProgress == (r->forwards ? r->simpleProgress : 1.0 - r->simpleProgress) &&
          !isnan(r->transformedProgress);
     if (isfinite(r->iteration))

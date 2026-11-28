@@ -159,8 +159,12 @@ def compute(t, local, backwards):
         else:
             overall = scaled / d + start
     # Rounding keeps to the iterations: the active interval's ends are the
-    # iteration start and its end exactly.
-    overall = min(max(overall, start), start + n)
+    # iteration start and its end exactly. Not an active time past the
+    # active duration, which only the before phase gives where the end time
+    # cuts a negative delay short: Level 1's iterations run past the last
+    # there, as browsers show them.
+    past = rate > 0 and phase == BEFORE and active > active_duration
+    overall = max(overall, start) if past else min(max(overall, start), start + n)
     result["overall"] = overall
     result["inRepeat"] = 1 if in_repeat else 0
     # Calculating the simple iteration progress.
@@ -316,6 +320,19 @@ def regressions():
         t = dict(base, iterationStart=start, duration=d, repeatDelay=r, iterations=3.0)
         for local in [0.0, 1e-9, d]:
             out.append((t, local, False, compute(t, local, False)))
+    # Found against Chromium: a negative delay the end time cuts short puts
+    # the before phase's active time past the active duration, and Level 1's
+    # overall progress past the iterations' end, which a clamp against
+    # rounding had held at it.
+    t = dict(base, delay=-2.0, iterationStart=2.0, iterations=3.0, duration=0.5,
+             direction=ALTERNATE, easing=STEPS_3_END)
+    out.append((t, 0.0, True, compute(t, 0.0, True)))
+    t = dict(base, delay=-2.0, endDelay=1.5, iterationStart=0.5, iterations=0.5,
+             fill=FILL_BACKWARDS, direction=REVERSE)
+    for local in [-1.0, -0.09375]:
+        out.append((t, local, True, compute(t, local, True)))
+    t = dict(base, delay=-1.0, iterations=0.0)
+    out.append((t, 0.0, True, compute(t, 0.0, True)))
     return out
 
 
