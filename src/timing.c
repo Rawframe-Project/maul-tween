@@ -288,14 +288,22 @@ static double SimpleProgress(const mtwnTiming* timing, mtwnTimingResult* result)
     double start = timing->iterationStart;
     double ends = start + timing->iterations;
     double overall = result->overallProgress;
-    overall = overall > ends ? ends : (overall < start ? start : overall);
+    bool forwardRate = timing->playbackRate > 0.0;
+    // Not in the before phase with the active time past the active
+    // duration, where the end time cuts a negative delay short: Level 1
+    // takes the local time less the delay there, so its iterations run past
+    // the last, as browsers show them. Nothing rounds there to keep; in the
+    // active phase the local time less the delay can round past the active
+    // duration, which this keeps from the next iteration.
+    bool past = forwardRate && result->phase == mtwn_phaseBefore &&
+                result->activeTime > result->activeDuration;
+    overall = overall > ends && !past ? ends : (overall < start ? start : overall);
     // The iterations' end: the active end, or for a negative rate (which
     // begins there, Level 2) the active start; or, in the phases the end
     // lies in, an overall progress rounded to the end from a time beside
     // it, where an iteration past the last showed its start for that one
     // time (Blink holds the end within a microsecond of it). Not where the iterations add nothing
     // to a start too large to keep them.
-    bool forwardRate = timing->playbackRate > 0.0;
     bool endPhase =
         forwardRate ? result->phase != mtwn_phaseBefore : result->phase != mtwn_phaseAfter;
     bool atEnd =
@@ -338,10 +346,15 @@ MTWN_NODISCARD [[maybe_unused]] static inline bool Resolved(const mtwnTiming* ti
                                                             const mtwnTimingResult* result)
 {
     double start = timing->iterationStart;
+    // Past the iterations only where the active time passes the active
+    // duration (SimpleProgress).
+    bool past = timing->playbackRate > 0.0 && result->phase == mtwn_phaseBefore &&
+                result->activeTime > result->activeDuration;
     return result->activeTime >= 0.0 && result->overallProgress >= start &&
-           result->overallProgress <= start + timing->iterations && result->simpleProgress >= 0.0 &&
-           result->simpleProgress <= 1.0 && result->iteration >= floor(start) &&
-           result->directedProgress >= 0.0 && result->directedProgress <= 1.0;
+           (past || result->overallProgress <= start + timing->iterations) &&
+           result->simpleProgress >= 0.0 && result->simpleProgress <= 1.0 &&
+           result->iteration >= floor(start) && result->directedProgress >= 0.0 &&
+           result->directedProgress <= 1.0;
 }
 
 // Fills a result without an effect: NaN from the overall progress on.

@@ -67,10 +67,11 @@ PARTS = [
 # a sweep's crossings between its two ends costs, then by what naming an
 # iteration record's iteration across a boundary between doubles costs,
 # then by what counting crossings from exact positions costs, then by what
-# keeping those counts exact past 2^53 costs.
+# keeping those counts exact past 2^53 costs, and the values' by what
+# letting the before phase's iterations run past the last costs.
 BUDGETS = {
     "curves": 37600,
-    "values": 72800,
+    "values": 72900,
     "transitions": 74200,
     "clips": 183900,
     "everything": 204600,
@@ -104,7 +105,9 @@ RAISED = {
     "settling time redoes a bound that underflowed, 1.2 kB, a timing counts a "
     "start's cycles past the doubles, 0.6 kB, a spring's settling time keeps its sample "
     "within the tolerances, 3.2 kB, an Oklab or OkLCh color far past its ends keeps each "
-    "channel's sign, 0.9 kB, and a linear() segment's sample is held at its point, 0.1 kB",
+    "channel's sign, 0.9 kB, a linear() segment's sample is held at its point, 0.1 kB, and "
+    "the before phase's iterations run past the last where the end time cuts a negative "
+    "delay short, as Level 1 and browsers have them, 0.1 kB",
     "transitions": "every call taking a spring, a decay or an easing checks it, 3.7 kB, "
     "a transition copies its linear() points, 0.6 kB, a spring's settling time redoes a "
     "bound that underflowed, 1.2 kB, a decay keeps its times and samples within the "
