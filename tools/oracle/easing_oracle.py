@@ -12,9 +12,9 @@
 #   library must give;
 # - linear() canonicalizes its points as the caller's array holds them,
 #   in doubles, which the library must write to the bit, and interpolates
-#   between them in exact rationals; the library's sample rounds six times
-#   (the product's five steps and the sum), so it must lie within
-#   5 u |product| + u |result| of that, u = 2^-53;
+#   between them in exact rationals; the library carries each step's
+#   error and rounds once, so it must give one of the two doubles around
+#   the result;
 # - cubic-bezier() is solved for x(t) = x by bisection in 60-digit
 #   decimals. The library solves to 1e-14 in x or a bracket under 2^-52
 #   in t (docs/internals/easing.md), so it must give a double within
@@ -79,6 +79,9 @@ for text, points in [
      [(N, 0.0), (0.2, 0.3), (N, 0.6), (N, 0.7), (0.9, 1.0), (N, 1.0)]),
     ("linear(1, 0)", [(N, 1.0), (N, 0.0)]),
     ("linear(0, 0.5 33.3333%, 1)", [(N, 0.0), (0.333333, 0.5), (N, 1.0)]),
+    # Crossing 0, where a sample rounded step by step cancels.
+    ("linear(-0.3, 0.7)", [(N, -0.3), (N, 0.7)]),
+    ("linear(-0.3, 0.5)", [(N, -0.3), (N, 0.5)]),
 ]:
     EASINGS.append((text, (LINEAR, points)))
 
@@ -143,10 +146,11 @@ def canonical(points):
 def linear(points, x):
     """The exact output from the canonical points: the segment of the last
     point at or before x (the first or last segment outside the points), a
-    point's own output where its segment has no width; and the bound on
-    the library's error. Its sample a + ((x - a_in) / (b_in - a_in))
-    (b - a) rounds five times inside the product and once adding it, so it
-    lies within 5 u |product| + u |result| of the exact one, u = 2^-53."""
+    point's own output where its segment has no width; and the bound on a
+    plain evaluation's error. Evaluated as a + ((x - a_in) / (b_in - a_in))
+    (b - a), the sample rounds five times inside the product and once
+    adding it, so it lies within 6 u |product| + u |result| of the exact
+    one, u = 2^-53, the second-order terms included."""
     pts = [[Fraction(a), Fraction(b)] for a, b in canonical(points)]
     x = Fraction(x)
     if x < pts[0][0]:
@@ -161,7 +165,7 @@ def linear(points, x):
     product = (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1])
     value = a[1] + product
     u = Fraction(1, 2 ** 53)
-    return value, 5 * u * abs(product) + u * abs(value)
+    return value, 6 * u * abs(product) + u * abs(value)
 
 
 def bezier(p, x, epsilon=Decimal("1e-14")):
@@ -214,8 +218,8 @@ def expected(curve, x, before):
         v = steps(data[0], data[1], x, before)
         return v, v
     if kind == LINEAR:
-        v, bound = linear(data, x)
-        return down(v - bound), up(v + bound)
+        v, _ = linear(data, x)
+        return down(v), up(v)
     v, bound = bezier(data, x)
     if bound.is_infinite():
         return -math.inf, math.inf
