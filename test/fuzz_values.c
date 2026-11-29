@@ -1600,12 +1600,15 @@ static void Crossings(Bytes* in)
             ExactCheck(&c, level, count, &leaf, ends[w][0], ends[w][2], closed, &got, &exact);
         mtwnCrossings first =
             mtwnCountCrossings(level, count, &leaf, ends[w][0], ends[w][1], closed);
-        if (w == 1 && closed && ends[w][0] == ends[w][1])
+        if (w == 1 && closed && ends[w][0] == ends[w][1] && ends[w][1] != ends[w][2])
         {
             // A closed count at one time is a sweep from no time, which
             // takes its point forwards; the sweep swaps it where its
             // player runs back (src/sweep.c). Within this sweep back the
             // point is crossed backwards, as the whole sweep counts it.
+            // Where the sweep's ends are one time too, the whole sweep is
+            // that same count at one time, taken forwards, and so is its
+            // first half.
             first = (mtwnCrossings){first.opposite, first.same};
         }
         mtwnCrossings second =
