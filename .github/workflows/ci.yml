@@ -110,6 +110,7 @@ jobs:
           python3 tools/oracle/exact_oracle.py --check
           python3 tools/oracle/zoom_oracle.py --check
           python3 tools/oracle/cycle_oracle.py --check
+          python3 tools/oracle/easing_oracle.py --check
       # clang-tidy twice: on the Release preset, where the assertions
       # compile out, and with them live. Each hides findings the other
       # shows: a value read only by an assertion is a dead store once it
@@ -216,6 +217,13 @@ jobs:
           out=$(sed -n 's/^run-in-container: the page.s text is also in //p' "$RUNNER_TEMP/page.log")
           [ -n "$out" ] || { tail -n 5 "$RUNNER_TEMP/page.log"; exit 1; }
           python3 tools/oracle/timing_page.py compare "$out/timing.txt"
+      - name: Easing against Chromium
+        run: |
+          python3 tools/oracle/easing_page.py write "$RUNNER_TEMP/easing"
+          MTWN_CHROMIUM_DIR="$RUNNER_TEMP/chromium-1243"             tools/oracle/run-in-container.sh chromium "$RUNNER_TEMP/easing/easing.html" > "$RUNNER_TEMP/easing.log"
+          out=$(sed -n 's/^run-in-container: the page.s text is also in //p' "$RUNNER_TEMP/easing.log")
+          [ -n "$out" ] || { tail -n 5 "$RUNNER_TEMP/easing.log"; exit 1; }
+          python3 tools/oracle/easing_page.py compare "$out/easing.txt"
 
   # The public headers alone under MSVC's cl, as C17 and C++17 with /W4 /WX:
   # consumers may compile them with it, though it cannot build the library.

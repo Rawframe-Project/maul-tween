@@ -223,6 +223,7 @@ python3 tools/oracle/player_oracle.py --check
 python3 tools/oracle/exact_oracle.py --check
 python3 tools/oracle/zoom_oracle.py --check
 python3 tools/oracle/cycle_oracle.py --check
+python3 tools/oracle/easing_oracle.py --check
 
 mapfile -t sources < <(git ls-files 'src/*.c')
 tidy "${sources[@]}"

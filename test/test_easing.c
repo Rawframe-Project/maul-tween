@@ -915,6 +915,109 @@ static void TestForgedOthers(void)
           "a control y of 2^1000 taken, past it refused");
 }
 
+// A CSS easing of tools/oracle/easing_oracle.py: steps (0), a cubic
+// bezier (1) or linear() (2), made by the keyword's maker where keyword
+// is one.
+typedef struct CssEasing
+{
+    int kind;
+    int keyword;
+    uint32_t count;
+    int position;
+    double bezier[4];
+    int first;
+    int points;
+} CssEasing;
+
+// A progress and where the oracle puts the easing's result there: from
+// low to high, one double for steps. Before 2 is either flag.
+typedef struct CssEasingCase
+{
+    int easing;
+    double x;
+    int before;
+    double low;
+    double high;
+} CssEasingCase;
+
+#include "generated/easing_cases.h"
+
+// The easing a CSS case names, its linear() points copied into points;
+// false where it is refused or its points are not canonicalized as CSS
+// canonicalizes them.
+static bool MakeCssEasing(const CssEasing* e, mtwnLinearPoint* points, mtwnEasing* out)
+{
+    if (e->keyword >= 0)
+    {
+        return mtwnMakeCssEasing(e->keyword, out) == mtwn_success;
+    }
+    switch (e->kind)
+    {
+    case 0:
+        return mtwnMakeStepsEasing(e->count, e->position, out) == mtwn_success;
+    case 1:
+        return mtwnMakeCubicBezierEasing(e->bezier[0], e->bezier[1], e->bezier[2], e->bezier[3],
+                                         out) == mtwn_success;
+    default:
+        for (int k = 0; k < e->points; ++k)
+        {
+            points[k] =
+                (mtwnLinearPoint){s_cssPoints[e->first + k][0], s_cssPoints[e->first + k][1]};
+        }
+        if (mtwnMakeLinearPointsEasing(points, (uint32_t)e->points, out) != mtwn_success)
+        {
+            return false;
+        }
+        // Canonicalized in place, to the bit.
+        for (int k = 0; k < e->points; ++k)
+        {
+            if (memcmp(&points[k].input, &s_cssPoints[e->first + k][2], sizeof(double)) != 0)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+// CSS's steps(), linear() and cubic-bezier() against the exact reference:
+// steps to the bit, the before flag included; linear()'s points
+// canonicalized to the bit and its samples within what their six roundings
+// allow of the exact rational; a cubic bezier within what its solve to
+// 1e-14 in x allows (tools/oracle/easing_oracle.py).
+static void TestCssEasingsExactly(void)
+{
+    int wrong = 0;
+    int count = (int)(sizeof s_cssEasingCases / sizeof s_cssEasingCases[0]);
+    for (int i = 0; i < count; ++i)
+    {
+        const CssEasingCase* c = &s_cssEasingCases[i];
+        mtwnLinearPoint points[8];
+        mtwnEasing easing;
+        if (!MakeCssEasing(&s_cssEasings[c->easing], points, &easing))
+        {
+            wrong += 1;
+            continue;
+        }
+        for (int flag = 0; flag < 2; ++flag)
+        {
+            if (c->before != 2 && c->before != flag)
+            {
+                continue;
+            }
+            double got = (double)NAN;
+            bool ok = mtwnSampleEasing(&easing, c->x, flag == 1, &got) == mtwn_success &&
+                      c->low <= got && got <= c->high;
+            if (!ok && wrong++ < 5)
+            {
+                printf("  css easing %d at %.17g, before %d: %.17g outside [%.17g, %.17g]\n",
+                       c->easing, c->x, flag, got, c->low, c->high);
+            }
+        }
+    }
+    CHECK(wrong == 0, "CSS's steps, linear() and cubic beziers give the exact reference's results");
+}
+
 int main(int argc, char** argv)
 {
     bool dense = argc == 2 && strcmp(argv[1], "dense") == 0;
@@ -938,5 +1041,6 @@ int main(int argc, char** argv)
     TestHostEasing();
     TestRefusals();
     TestCubicBezierSampler();
+    TestCssEasingsExactly();
     return s_failures == 0 ? 0 : 1;
 }
