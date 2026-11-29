@@ -7,6 +7,18 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.1.4](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.3...v1.1.4) (2026-11-29)
+
+
+### Fixed
+
+* **player:** sweep an idle player as a first update does ([#363](https://github.com/Rawframe-Project/maul-tween/issues/363)) ([761416d](https://github.com/Rawframe-Project/maul-tween/commit/761416d01349fd53d8d6c4d80a8c4ed5e1726d80))
+
+
+### Changed
+
+* **player:** take a sweep's start times from the sweep before ([#361](https://github.com/Rawframe-Project/maul-tween/issues/361)) ([d9e3054](https://github.com/Rawframe-Project/maul-tween/commit/d9e3054637971c0afc7948a91dce7aabd0968215)), closes [#358](https://github.com/Rawframe-Project/maul-tween/issues/358)
+
 ## [1.1.3](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.2...v1.1.3) (2026-11-29)
 
 This release rounds a `linear()` sample once, so it is correctly rounded unless its line nearly cancels there; where the line crosses 0 a sample could lose its sign or be millions of ulps off ([#353](https://github.com/Rawframe-Project/maul-tween/pull/353)). Clip players that share no samples update about 8% faster in a context that makes event records, with every result the same bits ([#359](https://github.com/Rawframe-Project/maul-tween/pull/359)). The API and the ABI are unchanged.
