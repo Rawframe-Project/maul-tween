@@ -31,10 +31,13 @@
 #
 # It knows one place where Chromium departs from the specification's
 # text: for jump-start and jump-both it adds the jump to the input times
-# the steps before the floor, where the text floors first, so a double
-# just below a step, whose product falls an ulp below an integer, rounds
-# onto it in the sum and jumps a step early. Those cases are counted apart
-# and do not fail.
+# the steps before the floor, where CSS Easing Level 1's algorithm
+# (§2.3.1, https://www.w3.org/TR/css-easing-1/#step-easing-algo, steps 1
+# and 2) floors first and then increments, so a double just below a step,
+# whose product falls an ulp below an integer, rounds onto it in the sum
+# and jumps a step early. Floored first, the step is the same whether the
+# product is taken in doubles or exactly, so Chromium is wrong there.
+# Those cases are counted apart and do not fail.
 #
 # compare exits 1 on any difference and prints each, at most 20.
 
