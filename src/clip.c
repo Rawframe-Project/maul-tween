@@ -320,8 +320,11 @@ static double EndOf(double start, const mtwnTiming* timing)
 // MTWN_SEEK_LIMIT.
 static mtwnResult Raise(mtwnClipSlot* clip, uint32_t parent, double end, bool write)
 {
-    while (parent != 0)
+    // The chain ends at the root, which returns: every node but the root
+    // has a parent, and only the root has none.
+    for (;;)
     {
+        MTWN_ASSERT(parent != 0);
         mtwnClipNode* timeline = &clip->nodes[parent - 1];
         // Only a timeline is a parent.
         MTWN_ASSERT(timeline->kind == mtwn_nodeTimeline);
@@ -352,7 +355,6 @@ static mtwnResult Raise(mtwnClipSlot* clip, uint32_t parent, double end, bool wr
         }
         parent = timeline->parent;
     }
-    return mtwn_success;
 }
 
 // Whether there is room for one more node.
