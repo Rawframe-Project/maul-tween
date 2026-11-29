@@ -188,6 +188,12 @@ static void TestPositions(void)
                   track.start == starts[i] && track.parent == MTWN_ROOT_NODE;
     }
     CHECK(placed, "every position resolved to its start");
+    uint64_t misuse = mtwnContext_GetMisuse(context);
+    CHECK(mtwnClip_GetTrack(context, clip, 0, &track) == mtwn_errorInvalid &&
+              mtwnClip_GetTrack(context, clip, MTWN_ROOT_NODE, &track) == mtwn_errorInvalid &&
+              mtwnClip_GetTrack(context, clip, nodes[4] + 1, &track) == mtwn_errorInvalid &&
+              mtwnContext_GetMisuse(context) == misuse + 3,
+          "no track at node 0, the root or past the last node, each refusal counted");
     double duration = 0.0;
     CHECK(mtwnClip_GetDuration(context, clip, &duration) == mtwn_success && duration == 3.75,
           "the root lasts to its latest child's end");
