@@ -7,6 +7,18 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.1.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.1...v1.1.2) (2026-11-29)
+
+This release makes `mtwnComputeTiming` follow Web Animations Level 1 in the one corner where it departed from it, which Chromium also follows ([#343](https://github.com/Rawframe-Project/maul-tween/pull/343)): the before phase of a node whose negative delay cuts its active interval short. Values and event records change there only. The API and the ABI are unchanged.
+
+### Changed
+
+- Values change for these hosts only; every other result is the same bits: a host with a node whose negative delay ends its active interval at or before 0 (the delay plus the active duration and the end delay at or below 0), filled backwards and sampled before 0, or at 0 going backwards. Its current iteration and its overall, simple, directed and transformed progress change there, and so do the values and velocities sampled from them and the iteration fields of its event records ([#343](https://github.com/Rawframe-Project/maul-tween/pull/343)).
+
+### Fixed
+
+- In the before phase of a negative delay that the end time cuts short, the overall progress and current iteration run past the last iteration, as Level 1 and Chromium have them ([#343](https://github.com/Rawframe-Project/maul-tween/pull/343)). Level 1 takes the active time there as the local time less the delay, which passes the active duration; the guard that keeps rounding from reaching an iteration past the last held it at the last iteration's end, though nothing rounds there. With a delay of -2 s, iteration start 2, 3 iterations of 0.5 s, fill both, alternate direction and steps(3, end), sampled at 0 going backwards, the current iteration was 5 and the progress 1; it is now 6 and 0, as in Chromium 153.
+
 ## [1.1.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.0...v1.1.1) (2026-11-27)
 
 This release corrects event records where they broke what the players guide and `mtwnEvent`'s header already promised. A crossing count is now the exact number of boundaries crossed however large a node's iteration start ([#329](https://github.com/Rawframe-Project/maul-tween/pull/329)) and however much a timeline reached before the sweep ([#335](https://github.com/Rawframe-Project/maul-tween/pull/335)). Past about 2^40 iterations it could be off, negative, or trap an assertion in Debug builds, and past 2^53 crossings within one iteration of a timeline it could be a few short. An iteration record names the iteration entered going forwards and the one left going backwards also where the boundary falls between two doubles ([#328](https://github.com/Rawframe-Project/maul-tween/pull/328)). A GCC 14 build in C23 now warns where a status is dropped, as other compilers did ([#320](https://github.com/Rawframe-Project/maul-tween/pull/320)). No value or velocity changes.
