@@ -14,8 +14,10 @@
 #   in doubles, which the library must write to the bit, and interpolates
 #   between them in exact rationals; the library carries each step's
 #   error and rounds once, within half an ulp plus a few u^2 of the
-#   product, so on these inputs, where no line nearly cancels, it must give
-#   one of the two doubles around the result;
+#   product. On these inputs it must give one of the two doubles around
+#   the result, which it does even for the two lines crossing 0, whose
+#   products are some 2^54 and 2^55 times their results; a line that
+#   cancels further can leave it more than an ulp off;
 # - cubic-bezier() is solved for x(t) = x by bisection in 60-digit
 #   decimals. The library solves to 1e-14 in x or a bracket under 2^-52
 #   in t (docs/internals/easing.md), so it must give a double within
