@@ -53,6 +53,36 @@ typedef struct mtwnTargetSlot
 // velocity field holds an mtwnClipVelocity instead (src/clip_sample.c).
 #define MTWN_TARGET_CLIP_LAZY 16u
 
+// A timeline's times at one end of a sweep: its child time and
+// iteration (the count's own where it has them), whether the end lay near
+// where a hold meets its time's motion, and whether the node moved there.
+typedef struct mtwnEndTimes
+{
+    double child;
+    double iteration;
+    bool edge;
+    bool moving;
+} mtwnEndTimes;
+
+// A timeline's times at the end of a player's last sweep, which are its
+// times at the start of the next unless the player jumped: end is its
+// parent's time there, node the timeline's index plus 1, 0 for none, and
+// the rest its mtwnEndTimes there, laid out in 32 bytes.
+typedef struct mtwnSweptEnd
+{
+    double end;
+    double child;
+    double iteration;
+    uint32_t node;
+    bool edge;
+    bool moving;
+} mtwnSweptEnd;
+
+static_assert(sizeof(mtwnSweptEnd) == 32, "a player's kept end stays 32 bytes");
+
+// The timelines a player keeps the ends of, its clip's first.
+#define MTWN_SWEPT_ENDS 2
+
 // What a player is.
 #define MTWN_PLAYER_TRANSITION 1u
 #define MTWN_PLAYER_CLIP       2u
@@ -90,6 +120,8 @@ typedef struct mtwnClipPlay
     bool essential;
     // Its place in this update's staging plus 1, 0 for none.
     uint32_t stagedAt;
+    // Its first timelines' times at its last sweep's end (src/sweep.c).
+    mtwnSweptEnd sweptEnds[MTWN_SWEPT_ENDS];
 } mtwnClipPlay;
 
 // A player: a transition or a clip's player. A transition's header link
@@ -380,7 +412,9 @@ struct mtwnContext
     uint64_t aloneEpoch;
     bool aloneFresh;
     // For tests: every record counted, none left out as certainly missed
-    // or settled, to check that leaving them out changes nothing.
+    // or settled, and every timeline's times at a sweep's start worked out
+    // again, none taken from the sweep before, to check that the shortcuts
+    // change nothing.
     bool countEvery;
     uint32_t playingOn;
 };
