@@ -35,8 +35,8 @@ void mtwnTestSweep(mtwnContext* context, mtwnPlayerId player, const mtwnTestSwee
     }
     else
     {
-        mtwnSweepEvents(context, context->serial, player.index1, in->to, in->rate, in->hostFrom,
-                        in->hostTo);
+        (void)mtwnSweepEvents(context, context->serial, player.index1, in->to, in->rate,
+                              in->hostFrom, in->hostTo);
     }
 }
 

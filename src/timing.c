@@ -18,6 +18,7 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 
 mtwnTiming mtwnDefaultTiming(void)
@@ -254,6 +255,22 @@ static double OverallProgress(const mtwnTiming* timing, mtwnTimingResult* result
     return overall;
 }
 
+// floor, inline: every sample takes it two or three times, and a call
+// to the C library's makes the caller keep its registers across it. The
+// same double as floor's: from 2^52 on, at infinity, NaN and either zero
+// x is whole already and is its own floor; below, the conversion to an
+// integer truncates toward 0, exactly, and a negative x with a fraction
+// steps down one, exactly too.
+static inline double Floor(double x)
+{
+    if (!(fabs(x) < 0x1p52) || x == 0.0)
+    {
+        return x;
+    }
+    double t = (double)(int64_t)x;
+    return t > x ? t - 1.0 : t;
+}
+
 // Whether a current iteration runs forwards.
 bool mtwnIterationForwards(mtwnDirection direction, double iteration)
 {
@@ -273,7 +290,7 @@ bool mtwnIterationForwards(mtwnDirection direction, double iteration)
         // without the division (halving is exact). The parity of the
         // iteration itself, not of it plus one, which from 2^53 on rounds
         // back to it.
-        bool even = floor(iteration * 0.5) * 2.0 == iteration;
+        bool even = Floor(iteration * 0.5) * 2.0 == iteration;
         return direction == mtwn_directionAlternateReverse ? !even : even;
     }
     }
@@ -315,9 +332,10 @@ static double SimpleProgress(const mtwnTiming* timing, mtwnTimingResult* result)
     // the largest), or an active time a repeat delay's cycle swallowed.
     overall = atEnd && overall == start ? ends : overall;
     result->overallProgress = overall;
-    // fmod(x, 1) for the x >= +0 these are: a double's fraction is a
-    // double, so x - floor(x) is exact.
-    double simple = isinf(overall) ? start - floor(start) : overall - floor(overall);
+    // fmod(x, 1) for the x >= +0 these are, the start's at an infinite
+    // progress: a double's fraction is a double, so x - floor(x) is exact.
+    double x = isinf(overall) ? start : overall;
+    double simple = x - Floor(x);
     atEnd = atEnd || (endPhase && overall == ends && ends > start);
     if (result->inRepeatDelay || (simple == 0.0 && atEnd && timing->iterations != 0.0))
     {
@@ -421,8 +439,8 @@ MTWN_NOINLINE void mtwnComputeTimingWith(const mtwnTiming* timing, double localT
         // a whole number then, but never one before the start's: at the
         // start itself, where the iterations' end rounds to it (a start too
         // large to keep them), the end is the start's own iteration.
-        result->iteration = simple == 1.0 && overall > timing->iterationStart ? floor(overall) - 1.0
-                                                                              : floor(overall);
+        double whole = Floor(overall);
+        result->iteration = simple == 1.0 && overall > timing->iterationStart ? whole - 1.0 : whole;
     }
     // The directed and transformed progress.
     bool forwards = mtwnIterationForwards(timing->direction, result->iteration);

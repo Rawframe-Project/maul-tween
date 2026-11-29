@@ -522,14 +522,25 @@ static MTWN_ALWAYS_INLINE void ApplyTrack(mtwnContext* context, const mtwnTrackO
     }
 }
 
-// A timeline's times for its children, from its parent's.
+// A timeline's times for its children, from its parent's; swept when
+// out holds the model times of the player's sweep just made.
 static void TimelineTimes(const mtwnClipNode* node, const mtwnNodeTime* parent, bool moving,
-                          mtwnNodeTime* out)
+                          bool swept, mtwnNodeTime* out)
 {
     bool forwards = true;
-    out->now = isnan(parent->now) ? (double)NAN
-                                  : ChildTime(&node->timing, parent->now - node->start,
-                                              parent->backwards, &forwards);
+    double local = parent->now - node->start;
+    if (swept && out->modelKnown && !parent->backwards && mtwnSameBits(out->modelLocal, local))
+    {
+        // The sweep's timing at the same local time, going forwards.
+        out->now = out->modelChild;
+        forwards = out->modelForwards;
+    }
+    else
+    {
+        out->now = isnan(parent->now)
+                       ? (double)NAN
+                       : ChildTime(&node->timing, local, parent->backwards, &forwards);
+    }
     out->before =
         moving && !isnan(parent->before)
             ? ChildTime(&node->timing, parent->before - node->start, parent->backwards, NULL)
@@ -608,8 +619,8 @@ static void SharedResult(const mtwnClipNode* node, const mtwnBound* bound, doubl
     {
         TrackTimes t = {shared->progress,         shared->iteration,    shared->earlier,
                         shared->earlierIteration, shared->earlierKnown, false};
-        mtwnNodeTime parent = {
-            0.0, shared->parentBefore, shared->parentBackwards, false, false, false, false};
+        mtwnNodeTime parent = {.before = shared->parentBefore,
+                               .backwards = shared->parentBackwards};
         KnowEarlier(&t, node, &parent, place->moving);
         shared->earlier = t.earlier;
         shared->earlierIteration = t.earlierIteration;
@@ -641,9 +652,12 @@ static void Share(mtwnSharedTrack* shared, const TrackTimes* t, const mtwnNodeTi
 
 // Samples a player in step with the last of its clip in the work from
 // what that one left: false when a track it needs was not worked out.
-MTWN_NODISCARD static bool SampleShared(mtwnContext* context, mtwnWork* work,
-                                        const mtwnClipPlay* play, const mtwnClipSlot* clip,
-                                        bool moving, bool commit)
+// Kept in its caller, as GCC 14 left it before the sample took the
+// sweep's times: out of line, a player in step costs 3% more.
+MTWN_NODISCARD static MTWN_ALWAYS_INLINE bool SampleShared(mtwnContext* context, mtwnWork* work,
+                                                           const mtwnClipPlay* play,
+                                                           const mtwnClipSlot* clip, bool moving,
+                                                           bool commit)
 {
     mtwnSharing* sharing = &work->sharing;
     // Kept only for a clip whose nodes the sharing holds, and in step
@@ -735,7 +749,7 @@ MTWN_NODISCARD [[maybe_unused]] static inline bool NodeWithin(const mtwnClipSlot
 }
 
 void mtwnSampleClip(mtwnContext* context, mtwnWork* work, const mtwnClipPlay* play, double current,
-                    double rate, bool backwards, bool commit)
+                    double rate, bool backwards, bool commit, bool swept)
 {
     mtwnClipSlot* clip = mtwnClipAt(context, play->clip.index1);
     mtwnNodeTime* times = mtwnTimesFor(work, clip);
@@ -744,9 +758,9 @@ void mtwnSampleClip(mtwnContext* context, mtwnWork* work, const mtwnClipPlay* pl
     MTWN_ASSERT(times == clip->times || clip->nodeCount <= MTWN_GROUP_NODES);
     bool moving = rate != 0.0;
     // The player's time is the root's parent's.
-    mtwnNodeTime player = {current, current - rate * s_velocitySpan, backwards, false, false, false,
-                           false};
-    TimelineTimes(&clip->nodes[0], &player, moving, &times[0]);
+    mtwnNodeTime player = {
+        .now = current, .before = current - rate * s_velocitySpan, .backwards = backwards};
+    TimelineTimes(&clip->nodes[0], &player, moving, swept, &times[0]);
     // The last track's timing results, for the tracks after it that share
     // its timing; 0 when none is kept.
     TrackTimes kept = {0.0, 0.0, 0.0, 0.0, false, false};
@@ -758,7 +772,7 @@ void mtwnSampleClip(mtwnContext* context, mtwnWork* work, const mtwnClipPlay* pl
         const mtwnNodeTime* parent = &times[node->parent - 1];
         if (node->kind == mtwn_nodeTimeline)
         {
-            TimelineTimes(node, parent, moving, &times[i]);
+            TimelineTimes(node, parent, moving, swept, &times[i]);
         }
         else if (node->kind == mtwn_nodeTrack)
         {
@@ -801,7 +815,9 @@ void mtwnSampleClipNear(mtwnContext* context, mtwnWork* work, const mtwnClipPlay
     {
         return;
     }
-    mtwnSampleClip(context, work, play, current, rate, backwards, commit);
+    // Its sweep may have taken the records of the one in step before it,
+    // working out no node times.
+    mtwnSampleClip(context, work, play, current, rate, backwards, commit, false);
     // One near notes its key; the second in step keeps its results for
     // the rest, worked out again from the node times its sample left.
     bool keep = same && clip->nodeCount <= sharing->trackCapacity;
