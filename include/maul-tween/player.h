@@ -275,7 +275,10 @@ extern "C"
 
     /// Seeks a clip's player to a time crossing everything between, as an
     /// update sweeping there would: its records come at once, at the last
-    /// update's time. A seek otherwise jumps, leaving a seek record.
+    /// update's time. An idle player, with no time to sweep from, crosses
+    /// what lies at the time it reaches, as a first update does and as
+    /// mtwnClipPlayer_Finish does. A seek otherwise jumps, leaving a seek
+    /// record.
     ///
     /// @param context  The context.
     /// @param player   A clip's player.

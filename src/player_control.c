@@ -48,7 +48,8 @@ static void Jumped(mtwnContext* context, uint32_t player, double now)
 }
 
 // A seek that sweeps: what lies between the time it leaves and the time it
-// reaches is crossed now, at the last update's time.
+// reaches is crossed now, at the last update's time; from no time (an idle
+// player), what lies at the time it reaches, as a first update does.
 static void Swept(mtwnContext* context, uint32_t player, double before, double now)
 {
     mtwnClipPlay* play = &mtwnPlayerAt(context, player)->play;
@@ -193,7 +194,7 @@ static mtwnResult Seeking(mtwnContext* context, uint32_t player, Control control
     }
     double before = mtwnCurrentTime(play, now);
     mtwnSetClipTime(play, now, end, target);
-    if (control == s_sweep && !isnan(before))
+    if (control == s_sweep)
     {
         Swept(context, player, before, now);
     }

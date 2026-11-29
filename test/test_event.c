@@ -443,6 +443,52 @@ static void TestSeeks(void)
     mtwnDestroyContext(w.context);
 }
 
+// An idle player swept or finished to its clip's end, a mark there: both
+// cross what lies at the time reached, as a first update does, the mark
+// included, with no seek record.
+static uint32_t IdleTo(bool sweep, mtwnEvent* e, uint32_t capacity)
+{
+    World w = MakeWorld(16);
+    (void)AddTrack(&w, 0.0, 3.0, 1.0);
+    mtwnNode mark = 0;
+    CHECK(mtwnClip_AddMark(w.context, w.clip, MTWN_ROOT_NODE, At(3.0), 7, &mark) == mtwn_success,
+          "a mark at the end");
+    CHECK(mtwnClip_Seal(w.context, w.clip) == mtwn_success, "sealed");
+    mtwnPlayerId p = Play(&w, true, 1.0);
+    Update(&w, 0.0);
+    Update(&w, 0.5);
+    CHECK(mtwnClipPlayer_Cancel(w.context, p) == mtwn_success, "canceled");
+    (void)Read(&w, e, capacity);
+    CHECK((sweep ? mtwnClipPlayer_Sweep(w.context, p, 3.0) : mtwnClipPlayer_Finish(w.context, p)) ==
+              mtwn_success,
+          "swept or finished");
+    uint32_t n = Read(&w, e, capacity);
+    mtwnDestroyContext(w.context);
+    return n;
+}
+
+static void TestIdleSweep(void)
+{
+    mtwnEvent swept[16];
+    mtwnEvent finished[16];
+    uint32_t n = IdleTo(true, swept, 16);
+    uint32_t m = IdleTo(false, finished, 16);
+    bool same = n == m;
+    bool mark = false;
+    bool seek = false;
+    for (uint32_t i = 0; i < n && same; ++i)
+    {
+        same = Is(&swept[i], finished[i].kind, finished[i].node, finished[i].hostTime,
+                  finished[i].backwards) &&
+               swept[i].key == finished[i].key && swept[i].clipTime == finished[i].clipTime;
+        mark = mark || (swept[i].kind == mtwn_eventMark && swept[i].key == 7 &&
+                        swept[i].clipTime == 3.0 && swept[i].hostTime == 0.5);
+        seek = seek || swept[i].kind == mtwn_eventSeek;
+    }
+    CHECK(n == 3 && same, "an idle player swept to the end records what finishing it does");
+    CHECK(mark && !seek, "the mark at the time reached, and no seek record");
+}
+
 static void TestRewindAndRates(void)
 {
     World w = MakeWorld(16);
@@ -2396,6 +2442,7 @@ int main(void)
     TestIterationNamedBetweenDoubles();
     TestIterationLeftAtTheExactCrossing();
     TestSeeks();
+    TestIdleSweep();
     TestRewindAndRates();
     TestRateZeroFirst();
     TestCountAtTheTop();
