@@ -544,10 +544,10 @@ static mtwnContext* MakePlayers(Layout layout)
     return context;
 }
 
-// The players in step, updated at 16 ms steps: the best of 50.
-static void RunClips(double* best)
+// The players laid out as asked, updated at 16 ms steps: the best of 50.
+static void RunClips(double* best, Layout layout)
 {
-    mtwnContext* context = MakePlayers(LAYOUT_IN_STEP);
+    mtwnContext* context = MakePlayers(layout);
     uint64_t now = 0;
     for (int u = 0; u < UPDATES; ++u)
     {
@@ -665,12 +665,14 @@ int main(int argc, char** argv)
     Tweens tweens = {HUGE_VAL, HUGE_VAL, HUGE_VAL, 0.0};
     Curves curves = {HUGE_VAL, HUGE_VAL, HUGE_VAL, HUGE_VAL};
     double clips = HUGE_VAL;
+    double spread = HUGE_VAL;
     double values[VALUE_CASES] = {HUGE_VAL, HUGE_VAL, HUGE_VAL, HUGE_VAL, HUGE_VAL, HUGE_VAL};
     for (int run = 0; run < RUNS; ++run)
     {
         RunTweens(&tweens, changed);
         RunCurves(&curves);
-        RunClips(&clips);
+        RunClips(&clips, LAYOUT_IN_STEP);
+        RunClips(&spread, LAYOUT_SPREAD);
         RunValues(values);
     }
     printf("# %d transitions of a number, quad out, 16 ms steps\n", TWEENS);
@@ -685,6 +687,7 @@ int main(int argc, char** argv)
     Report("Penner sample, exp and sin", curves.transcendental, "ns");
     printf("# %d clip players of %d tracks in a repeating timeline\n", PLAYERS, TRACKS);
     Report("update 1,000 clip players", clips * 1e3, "ms");
+    Report("update 1,000, spread 1 ms apart", spread * 1e3, "ms");
     printf("# one sample each of the values layer, over %d progresses\n", SAMPLES);
     Report("color mix sample, Oklab", values[VALUE_OKLAB], "ns");
     Report("color mix sample, OkLCh", values[VALUE_OKLCH], "ns");

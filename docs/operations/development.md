@@ -88,7 +88,19 @@ The parts are the curves (easing, sampling, springs), the values (interpolation,
 
 ## Benchmarks
 
-`out/<build>/maul-tween_bench` measures, on fixed inputs: 64,000 eased number transitions created and updated (with and without the changed-target report), one sample of a cubic bezier, a spring and Penner's easings, 1,000 clip players of four tracks in a repeating timeline, and one sample of each values case. It prints the best of five runs, and with an earlier run's output saved to a file as its argument, each result's ratio to it. Timings are never a CI gate. To measure a change, build the base and the change in Release with the same compiler, run each pinned to one core (`taskset -c 2`) on a quiet machine several times, and give both numbers in the pull request. `--count` runs one case for an instruction counter (`perf stat -e instructions`), which is steadier than time on a shared machine.
+`out/<build>/maul-tween_bench` measures, on fixed inputs: 64,000 eased number transitions created and updated (with and without the changed-target report), one sample of a cubic bezier, a spring and Penner's easings, 1,000 clip players of four tracks in a repeating timeline (in step, and spread 1 ms apart, where no player shares another's samples), and one sample of each values case. It prints the best of five runs, and with an earlier run's output saved to a file as its argument, each result's ratio to it. Timings are never a CI gate. To measure a change, build the base and the change in Release with the same compiler, run each pinned to one core (`taskset -c 2`) on a quiet machine several times, and give both numbers in the pull request. `--count` runs one case for an instruction counter (`perf stat -e instructions`), which is steadier than time on a shared machine.
+
+`tools/oracle/speed_page.py` times the bench's two updates in GSAP 3.15.0 and the browser's Web Animations, in the pinned Chromium: 64,000 numbers eased quad out from 0 to 100 over a second, and 1,000 timelines of four three-keyframe tracks repeating every second, in step and spread. GSAP seeks a paused timeline holding the tweens or timelines; Web Animations, which writes no number without an element, seeks an animation without a timeline per number, reads its eased progress with `getComputedTiming()`, and makes the number from it. It runs by hand, never in CI:
+
+```sh
+tools/oracle/run-in-container.sh fetch && tools/oracle/run-in-container.sh fetch-chromium
+python3 tools/oracle/speed_page.py write /tmp/mtwn-speed
+tools/oracle/run-in-container.sh chromium /tmp/mtwn-speed/speed.html > /tmp/speed.txt
+taskset -c 2 out/linux-gcc-14/maul-tween_bench > /tmp/bench.txt
+python3 tools/oracle/speed_page.py report /tmp/speed.txt /tmp/bench.txt
+```
+
+Each side is timed on its own clock and takes the best of 50 updates; the browser's coarse clock is read around as many updates as take 2 ms. A case where Maul Tween is slower than either is a performance issue.
 
 ## Fuzzing
 
