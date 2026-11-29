@@ -358,6 +358,21 @@ static void CountTimes(const mtwnClipNode* n, const mtwnTiming* timing, double l
     }
 }
 
+// Keeps the model's child time at the sweep's end (k 0), before the
+// count's own replaces it, for the sample after the sweep.
+static void KeepModel(mtwnNodeTime* out, int k, const mtwnTimingResult* result, double local,
+                      double child)
+{
+    if (k != 0)
+    {
+        return;
+    }
+    out->modelKnown = result->phase == mtwn_phaseActive && !isnan(result->transformedProgress);
+    out->modelLocal = local;
+    out->modelChild = child;
+    out->modelForwards = result->forwards;
+}
+
 // A timeline's child times at the sweep's ends, whether it stayed in one
 // iteration, and whether it moved at the sweep's start.
 static void Times(const mtwnClipNode* n, const mtwnNodeTime* parent, mtwnNodeTime* out)
@@ -380,6 +395,7 @@ static void Times(const mtwnClipNode* n, const mtwnNodeTime* parent, mtwnNodeTim
         children[k] = isinf(timing.duration)
                           ? (result.forwards ? result.activeTime * timing.playbackRate : HUGE_VAL)
                           : result.transformedProgress * timing.duration;
+        KeepModel(out, k, &result, ends[k] - n->start, children[k]);
         CountTimes(n, &timing, ends[k] - n->start, &result, &iterations[k], &children[k]);
         // Near where a hold meets its time's motion: its active start or
         // end, an iteration's start (also the end of the one before, and
@@ -622,7 +638,7 @@ static void KeepSweep(mtwnSharing* sharing, const SweepKey* key)
     sharing->sweepKept = false;
 }
 
-void mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, double to, double rate,
+bool mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, double to, double rate,
                      double hostFrom, double hostTo)
 {
     mtwnClipPlay* play = &mtwnPlayerAt(context, player)->play;
@@ -634,11 +650,11 @@ void mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, doub
         // No records to make: nothing to sweep, the time kept so that a
         // context grown to hold records sweeps on from here.
         play->sweptWay = 0;
-        return;
+        return false;
     }
     if (!fromNone && from == to)
     {
-        return;
+        return false;
     }
     int8_t way = fromNone ? (int8_t)(play->rate < 0.0 ? -1 : 1) : (int8_t)(to > from ? 1 : -1);
     bool turning = !fromNone && play->sweptWay != 0 && play->sweptWay != way;
@@ -665,8 +681,11 @@ void mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, doub
     sweep.replayCount = 0;
     // The player's time is the root's parent's, and moves one way; unsure
     // when a test asks every record counted, so nothing is left out.
-    mtwnNodeTime top = {to,   sweep.from, false, true, !context->countEvery, !sweep.fromClosed,
-                        false};
+    mtwnNodeTime top = {.now = to,
+                        .before = sweep.from,
+                        .steady = true,
+                        .sure = !context->countEvery,
+                        .openStart = !sweep.fromClosed};
     for (uint32_t i = 0; i < clip->nodeCount; ++i)
     {
         const mtwnClipNode* n = &clip->nodes[i];
@@ -679,7 +698,7 @@ void mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, doub
         {
             if (still)
             {
-                times[i] = (mtwnNodeTime){0.0, 0.0, false, true, true, false, false};
+                times[i] = (mtwnNodeTime){.steady = true, .sure = true};
             }
             else
             {
@@ -691,6 +710,7 @@ void mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, doub
             NodeEvents(&sweep, clip, i + 1, parent);
         }
     }
+    return true;
 }
 
 // A sweep's key, the player's swept time and way left as they are: false
@@ -716,7 +736,7 @@ void mtwnSweepEventsNear(mtwnContext* context, mtwnWork* work, uint32_t player, 
 {
     if (context->def.eventCapacity == 0)
     {
-        mtwnSweepEvents(context, work, player, to, rate, hostFrom, hostTo);
+        (void)mtwnSweepEvents(context, work, player, to, rate, hostFrom, hostTo);
         return;
     }
     mtwnClipPlay* play = &mtwnPlayerAt(context, player)->play;
@@ -741,13 +761,13 @@ void mtwnSweepEventsNear(mtwnContext* context, mtwnWork* work, uint32_t player, 
     }
     if (!moves)
     {
-        mtwnSweepEvents(context, work, player, to, rate, hostFrom, hostTo);
+        (void)mtwnSweepEvents(context, work, player, to, rate, hostFrom, hostTo);
         return;
     }
     KeepSweep(sharing, &key);
     // The second in step keeps its records for the rest.
     sharing->capture = same && sharing->recordCapacity > 0;
-    mtwnSweepEvents(context, work, player, to, rate, hostFrom, hostTo);
+    (void)mtwnSweepEvents(context, work, player, to, rate, hostFrom, hostTo);
     sharing->sweepKept = sharing->capture;
     sharing->capture = false;
 }

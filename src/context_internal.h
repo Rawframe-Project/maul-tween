@@ -256,6 +256,15 @@ typedef struct mtwnNodeTime
     // iteration's start): held at both ends, it may still have crossed what
     // lies at the held time.
     bool atEdge;
+    // From a sweep for the sample after it: the timing model's child time
+    // and direction at the local time modelLocal, known only where the
+    // sweep found the node in its active phase with an effect. There the
+    // sweep's timing, filled both ways and taken forwards, gives what the
+    // sample's does at the same local time going forwards, bit for bit.
+    double modelLocal;
+    double modelChild;
+    bool modelForwards;
+    bool modelKnown;
 } mtwnNodeTime;
 
 typedef struct mtwnClipSlot
@@ -579,9 +588,10 @@ void mtwnSortEvents(mtwnContext* context, uint32_t count);
 
 // Records what a clip's player's time crossed sweeping from its swept
 // time to 'to' at a rate, the host's time running from hostFrom to hostTo;
-// a sweep from no time takes 'to' itself.
-void mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, double to, double rate,
-                     double hostFrom, double hostTo);
+// a sweep from no time takes 'to' itself. True when it worked out the
+// clip's node times, whose model times the player's sample may then take.
+MTWN_NODISCARD bool mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player,
+                                    double to, double rate, double hostFrom, double hostTo);
 // The same for a player near the last the work advanced: one in step with
 // the last noted takes its records, the second in step keeps its own.
 void mtwnSweepEventsNear(mtwnContext* context, mtwnWork* work, uint32_t player, double to,
@@ -594,10 +604,10 @@ void mtwnPlayerEvent(mtwnContext* context, uint32_t player, mtwnEventKind kind, 
 
 // Samples a clip's player's tree at its current time into its targets:
 // rate is how fast its time moves (0 when held), backwards its playback
-// direction; committing writes the values as the bases too
-// (src/clip_sample.c).
+// direction; committing writes the values as the bases too; swept when
+// the player's sweep just worked out the node times (src/clip_sample.c).
 void mtwnSampleClip(mtwnContext* context, mtwnWork* work, const mtwnClipPlay* play, double current,
-                    double rate, bool backwards, bool commit);
+                    double rate, bool backwards, bool commit, bool swept);
 // The same for a player near the last the work advanced, as
 // mtwnSweepEventsNear: its track results taken or kept.
 void mtwnSampleClipNear(mtwnContext* context, mtwnWork* work, const mtwnClipPlay* play,

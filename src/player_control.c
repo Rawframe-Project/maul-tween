@@ -57,7 +57,7 @@ static void Swept(mtwnContext* context, uint32_t player, double before, double n
     if (!isnan(after))
     {
         uint32_t queued = context->eventCount;
-        mtwnSweepEvents(context, context->serial, player, after, 0.0, now, now);
+        (void)mtwnSweepEvents(context, context->serial, player, after, 0.0, now, now);
         mtwnSortEvents(context, queued);
     }
 }

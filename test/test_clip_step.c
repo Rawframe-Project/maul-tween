@@ -9,7 +9,9 @@
 // weights, additive bindings, a slot left out, other rates and
 // directions, controls on runs of players, reduced motion. A clip
 // destroyed and another made in its slot must not take the first's
-// results.
+// results. A sample takes a timeline's times from the sweep of events
+// just made where the two agree, so a twin that makes no records, and
+// sweeps nothing, must hold the same bits too.
 
 #include "test_harness.h"
 #include "test_hooks.h"
@@ -242,8 +244,8 @@ static bool SameRecord(const mtwnEvent* a, const mtwnEvent* b)
 }
 
 // Updates the twins to now and returns their differences; records counts
-// the records read.
-static uint32_t Step(Twin twins[2], uint64_t now, uint32_t* records)
+// the records read, compared only when both twins make them.
+static uint32_t Step(Twin twins[2], uint64_t now, uint32_t* records, bool compareRecords)
 {
     static mtwnTargetId changed[2][s_players * s_slots];
     uint32_t totals[2] = {0, 0};
@@ -281,6 +283,11 @@ static uint32_t Step(Twin twins[2], uint64_t now, uint32_t* records)
         CHECK(mtwnContext_ReadEvents(twins[k].context, read[k], 4096, &n[k], &dropped[k]) ==
                   mtwn_success,
               "the records");
+    }
+    if (!compareRecords)
+    {
+        *records += n[1];
+        return differences;
     }
     differences += n[0] == n[1] && dropped[0] == dropped[1] ? 0u : 1u;
     for (uint32_t i = 0; i < n[0] && i < n[1]; ++i)
@@ -338,14 +345,15 @@ typedef struct Seen
     uint32_t noted;
 } Seen;
 
-// The crowd on twins: spread is the seconds between players' starts.
-static Seen Crowd(double spread, bool mixed, bool tasks, uint32_t eventCapacity)
+// The crowd on twins: spread is the seconds between players' starts;
+// quiet, the twin without the sharing makes no records either.
+static Seen Crowd(double spread, bool mixed, bool tasks, uint32_t eventCapacity, bool quiet)
 {
     Twin twins[2];
     memset(twins, 0, sizeof twins);
     for (int k = 0; k < 2; ++k)
     {
-        MakeTwin(&twins[k], k == 1, tasks, eventCapacity);
+        MakeTwin(&twins[k], k == 1, tasks, quiet && k == 0 ? 0u : eventCapacity);
         twins[k].clip = MakeClip(twins[k].context, 1.0f, 0.0);
         for (uint32_t p = 0; p < s_players; ++p)
         {
@@ -369,7 +377,7 @@ static Seen Crowd(double spread, bool mixed, bool tasks, uint32_t eventCapacity)
                       "reduced motion");
             }
         }
-        seen.differences += Step(twins, now, &seen.records);
+        seen.differences += Step(twins, now, &seen.records, !quiet);
         mtwnTestSharing sharing = mtwnTestGetSharing(twins[1].context);
         seen.keptSamples += sharing.sampleKept ? 1u : 0u;
         seen.keptSweeps += sharing.sweepKept ? 1u : 0u;
@@ -385,7 +393,7 @@ static void TestInStep(void)
 {
     for (int tasks = 0; tasks < 2; ++tasks)
     {
-        Seen seen = Crowd(0.0, false, tasks == 1, 4096u);
+        Seen seen = Crowd(0.0, false, tasks == 1, 4096u, false);
         CHECK(seen.differences == 0, "the crowd in step: the same bits with the sharing off");
         CHECK(seen.records > 1000, "the crowd in step makes records");
         CHECK(seen.keptSamples > 200 && seen.keptSweeps > 100,
@@ -397,7 +405,7 @@ static void TestSpread(void)
 {
     for (int tasks = 0; tasks < 2; ++tasks)
     {
-        Seen seen = Crowd(0.001, false, tasks == 1, 4096u);
+        Seen seen = Crowd(0.001, false, tasks == 1, 4096u, false);
         CHECK(seen.differences == 0, "the crowd a millisecond apart: the same bits");
         CHECK(seen.records > 1000, "the spread crowd makes records");
         CHECK(seen.noted == 0, "players out of step note no key");
@@ -412,12 +420,31 @@ static void TestMixed(void)
     {
         for (int tasks = 0; tasks < 2; ++tasks)
         {
-            Seen seen = Crowd(0.0, true, tasks == 1, capacity);
+            Seen seen = Crowd(0.0, true, tasks == 1, capacity, false);
             CHECK(seen.differences == 0, "the mixed crowd: the same bits with the sharing off");
             CHECK(seen.keptSamples > 100 && seen.keptSweeps > 50, "the mixed crowd shares");
         }
     }
     CHECK(s_applied > 600, "the controls applied");
+}
+
+// The crowd in step, spread and mixed, beside a twin that makes no
+// records: the samples that took a timeline's times from the sweep before
+// them hold the bits of those that worked them out.
+static void TestWithoutRecords(void)
+{
+    for (int mixed = 0; mixed < 2; ++mixed)
+    {
+        for (int spread = 0; spread < 2; ++spread)
+        {
+            for (int tasks = 0; tasks < 2; ++tasks)
+            {
+                Seen seen = Crowd(spread == 1 ? 0.001 : 0.0, mixed == 1, tasks == 1, 4096u, true);
+                CHECK(seen.differences == 0, "the crowd with and without records: the same bits");
+                CHECK(seen.records > 1000, "the twin with records makes them");
+            }
+        }
+    }
 }
 
 // A host easing's NaN on a track's timing and keyframes, in the crowd on
@@ -522,7 +549,7 @@ static void TestReusedSlot(void)
     uint64_t now = 0;
     for (uint32_t f = 0; f < 4; ++f, now += 16000000u)
     {
-        differences += Step(twins, now, &records);
+        differences += Step(twins, now, &records, true);
     }
     for (int k = 0; k < 2; ++k)
     {
@@ -544,7 +571,7 @@ static void TestReusedSlot(void)
     }
     for (uint32_t f = 0; f < 4; ++f, now += 16000000u)
     {
-        differences += Step(twins, now, &records);
+        differences += Step(twins, now, &records, true);
     }
     CHECK(differences == 0, "a clip in a reused slot takes nothing of the old one's");
     CHECK(mtwnTestGetSharing(twins[1].context).sampleKept, "the new clip's players share");
@@ -794,7 +821,7 @@ static void TestDirectionAtStart(void)
     uint64_t now = 0;
     for (uint32_t f = 0; f < 4; ++f, now += 16000000u)
     {
-        differences += Step(twins, now, &records);
+        differences += Step(twins, now, &records, true);
     }
     mtwnTargetState forward;
     mtwnTargetState back;
@@ -824,6 +851,7 @@ int main(int argc, char** argv)
         TestInStep();
         TestSpread();
         TestMixed();
+        TestWithoutRecords();
         return s_failures == 0 ? 0 : 1;
     }
     TestReusedSlot();

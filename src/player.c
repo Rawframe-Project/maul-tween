@@ -318,7 +318,7 @@ bool mtwnAdvanceClipPlayer(mtwnContext* context, mtwnWork* work, uint32_t player
         // first update does, so its starts are crossed.
         if (isnan(play->swept))
         {
-            mtwnSweepEvents(context, work, player, reached, 0.0, now, now);
+            (void)mtwnSweepEvents(context, work, player, reached, 0.0, now, now);
         }
         ranAt = 0.0;
         before = now;
@@ -336,13 +336,14 @@ bool mtwnAdvanceClipPlayer(mtwnContext* context, mtwnWork* work, uint32_t player
         sharing->nearClip == play->clip.index1 && mtwnSameBits(sharing->nearCurrent, current);
     sharing->nearClip = play->clip.index1;
     sharing->nearCurrent = current;
+    bool swept = false;
     if (near)
     {
         mtwnSweepEventsNear(context, work, player, current, ranAt, before, now);
     }
     else
     {
-        mtwnSweepEvents(context, work, player, current, ranAt, before, now);
+        swept = mtwnSweepEvents(context, work, player, current, ranAt, before, now);
     }
     // Only a running player moves; one not kept commits its end and goes.
     bool done = state == mtwn_playFinished && !play->keep;
@@ -353,7 +354,7 @@ bool mtwnAdvanceClipPlayer(mtwnContext* context, mtwnWork* work, uint32_t player
     }
     else
     {
-        mtwnSampleClip(context, work, play, current, rate, play->rate < 0.0, done);
+        mtwnSampleClip(context, work, play, current, rate, play->rate < 0.0, done, swept);
     }
     return done;
 }
