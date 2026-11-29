@@ -9,15 +9,16 @@ built against another minor version's headers is refused with
 
 ## [1.1.3](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.2...v1.1.3) (2026-11-29)
 
-
-### Fixed
-
-* **easing:** round a linear() sample once, where its line crosses 0 ([#353](https://github.com/Rawframe-Project/maul-tween/issues/353)) ([e0c9bb4](https://github.com/Rawframe-Project/maul-tween/commit/e0c9bb4ba23f9e78a750ad549b222c39f36bb58a)), closes [#351](https://github.com/Rawframe-Project/maul-tween/issues/351)
-
+This release rounds a `linear()` sample once, so it is correctly rounded unless its line nearly cancels there; where the line crosses 0 a sample could lose its sign or be millions of ulps off ([#353](https://github.com/Rawframe-Project/maul-tween/pull/353)). Clip players that share no samples update about 8% faster in a context that makes event records, with every result the same bits ([#359](https://github.com/Rawframe-Project/maul-tween/pull/359)). The API and the ABI are unchanged.
 
 ### Changed
 
-* **player:** sample timelines from the sweep's times; inline floor ([#359](https://github.com/Rawframe-Project/maul-tween/issues/359)) ([cf08619](https://github.com/Rawframe-Project/maul-tween/commit/cf086199ce91a489fc00876180039d711715096a))
+- Values change for these hosts only; every other result is the same bits: a host sampling a `linear()` easing, whether in a keyframe, a transition or a clip, a rough easing (`linear()` through its points) or a `mtwnFitLinearEasing` result, sees each sample whose step-by-step rounding was not already the correctly rounded value move by an ulp or more, and by far more where the line crosses 0. A clip timeline eased by `linear()` moves its children's times with it, so their event records' times may move too, and a count where a crossing sat within that rounding of a sweep's end ([#353](https://github.com/Rawframe-Project/maul-tween/pull/353)).
+- In a context that makes event records, a clip player whose time no other player of its clip shares takes each timeline's times from its sweep of events instead of working them out again, and the timing computes its floors inline: 1,000 players of the bench's clip spread 1 ms apart update in 0.214 ms where they took 0.233 ms, and those in step as before ([#359](https://github.com/Rawframe-Project/maul-tween/pull/359)).
+
+### Fixed
+
+- A `linear()` sample carries each difference and the product with its exact error and rounds once ([#353](https://github.com/Rawframe-Project/maul-tween/pull/353)). It rounded six times, and where the product nearly cancelled the segment's start the product's rounding stood against a far smaller result: `linear(-0.3, 0.7)` at 0.3 gave 0 for -1.6653345369377347e-17, and `linear(-0.3, 0.5)` at 0.375 gave 2^-54 for 2^-57. Away from 0 the error was up to 2 ulps.
 
 ## [1.1.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.1...v1.1.2) (2026-11-29)
 
