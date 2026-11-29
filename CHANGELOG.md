@@ -7,6 +7,13 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.1.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.1...v1.1.2) (2026-11-29)
+
+
+### Fixed
+
+* **timing:** let a cut-short before phase pass the last iteration ([#343](https://github.com/Rawframe-Project/maul-tween/issues/343)) ([262c017](https://github.com/Rawframe-Project/maul-tween/commit/262c017d828b74f9fc880c193ceaaa654b9bfefe)), closes [#342](https://github.com/Rawframe-Project/maul-tween/issues/342)
+
 ## [1.1.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.0...v1.1.1) (2026-11-27)
 
 This release corrects event records where they broke what the players guide and `mtwnEvent`'s header already promised. A crossing count is now the exact number of boundaries crossed however large a node's iteration start ([#329](https://github.com/Rawframe-Project/maul-tween/pull/329)) and however much a timeline reached before the sweep ([#335](https://github.com/Rawframe-Project/maul-tween/pull/335)). Past about 2^40 iterations it could be off, negative, or trap an assertion in Debug builds, and past 2^53 crossings within one iteration of a timeline it could be a few short. An iteration record names the iteration entered going forwards and the one left going backwards also where the boundary falls between two doubles ([#328](https://github.com/Rawframe-Project/maul-tween/pull/328)). A GCC 14 build in C23 now warns where a status is dropped, as other compilers did ([#320](https://github.com/Rawframe-Project/maul-tween/pull/320)). No value or velocity changes.
