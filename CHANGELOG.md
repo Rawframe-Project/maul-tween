@@ -7,6 +7,18 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.1.3](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.2...v1.1.3) (2026-11-29)
+
+
+### Fixed
+
+* **easing:** round a linear() sample once, where its line crosses 0 ([#353](https://github.com/Rawframe-Project/maul-tween/issues/353)) ([e0c9bb4](https://github.com/Rawframe-Project/maul-tween/commit/e0c9bb4ba23f9e78a750ad549b222c39f36bb58a)), closes [#351](https://github.com/Rawframe-Project/maul-tween/issues/351)
+
+
+### Changed
+
+* **player:** sample timelines from the sweep's times; inline floor ([#359](https://github.com/Rawframe-Project/maul-tween/issues/359)) ([cf08619](https://github.com/Rawframe-Project/maul-tween/commit/cf086199ce91a489fc00876180039d711715096a))
+
 ## [1.1.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.1...v1.1.2) (2026-11-29)
 
 This release makes `mtwnComputeTiming` follow Web Animations Level 1 in the one corner where it departed from it, which Chromium also follows ([#343](https://github.com/Rawframe-Project/maul-tween/pull/343)): the before phase of a node whose negative delay cuts its active interval short. Values and event records change there only. The API and the ABI are unchanged.
