@@ -685,6 +685,43 @@ static void TestElasticZero(void)
           "amplitude or period 0 refused");
 }
 
+// A linear() sample where its line crosses 0 and the sum cancels: one of
+// the two doubles around the exact rational from the doubles given (each
+// case's low and high, equal where it is a double). Rounded step by step,
+// linear(-0.3, 0.7) at 0.3 gave 0 where the exact value is just below it,
+// and linear(-0.3, 0.5) at 0.375 gave 2^-54 for 2^-57. The last case
+// cancels so far that the terms dropped at the product's scale leave it
+// 2/3 ulp from the exact value, not correctly rounded but still beside it.
+static void TestLinearCancels(void)
+{
+    static const struct
+    {
+        double fromInput;
+        double toInput;
+        double from;
+        double to;
+        double x;
+        double low;
+        double high;
+    } cases[] = {
+        {0.0, 1.0, -0.3, 0.7, 0.3, -0x1.3333333333333p-56, -0x1.3333333333333p-56},
+        {0.0, 1.0, -0.3, 0.5, 0.375, 0x1p-57, 0x1p-57},
+        {0.0, 3.0, -0x1.5555555555556p-2, 0x1.5555555555555p-1, 1.0, -0x1.5555555555556p-55,
+         -0x1.5555555555555p-55},
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i)
+    {
+        mtwnLinearPoint points[2] = {{cases[i].fromInput, cases[i].from},
+                                     {cases[i].toInput, cases[i].to}};
+        mtwnEasing easing;
+        double got = 0.0;
+        bool ok = mtwnMakeLinearPointsEasing(points, 2, &easing) == mtwn_success &&
+                  mtwnSampleEasing(&easing, cases[i].x, false, &got) == mtwn_success;
+        CHECK(ok && cases[i].low <= got && got <= cases[i].high,
+              "a linear() sample crossing 0 lies beside the exact value");
+    }
+}
+
 // Spreading a run of missing inputs leaves the run's end as given.
 static void TestLinearRunEnd(void)
 {
@@ -1031,6 +1068,7 @@ int main(int argc, char** argv)
     TestForgedPenner();
     TestForgedOthers();
     TestLinearRunEnd();
+    TestLinearCancels();
     TestEndsAreExact();
     TestEndsAreExactForEveryParameter();
     TestAgainstTheFormulas();

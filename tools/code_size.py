@@ -67,14 +67,15 @@ PARTS = [
 # a sweep's crossings between its two ends costs, then by what naming an
 # iteration record's iteration across a boundary between doubles costs,
 # then by what counting crossings from exact positions costs, then by what
-# keeping those counts exact past 2^53 costs, and the values' by what
-# letting the before phase's iterations run past the last costs.
+# keeping those counts exact past 2^53 costs, the values' by what
+# letting the before phase's iterations run past the last costs, and
+# every part's by what rounding a linear() sample once costs.
 BUDGETS = {
-    "curves": 37600,
-    "values": 72900,
-    "transitions": 74200,
-    "clips": 183900,
-    "everything": 204600,
+    "curves": 38300,
+    "values": 73600,
+    "transitions": 74900,
+    "clips": 184300,
+    "everything": 205000,
 }
 
 
@@ -97,7 +98,8 @@ RAISED = {
     "and samples within the doubles on the way, 1.3 kB, and a rough easing checks its "
     "points before it writes them, 0.3 kB, circ never steps down, 0.2 kB, a spring's "
     "settling time keeps its sample within the tolerances, 3.2 kB, and the monotonic check "
-    "samples an in-out or out-in easing where its halves meet, 0.1 kB",
+    "samples an in-out or out-in easing where its halves meet, 0.1 kB, and a linear() sample "
+    "carries each step's error and rounds once, 0.7 kB",
     "values": "every call taking a spring, a decay or an easing checks it, 2.5 kB, every "
     "call taking a path or a track, 1.4 kB, a punch, a shake or the rubber band's "
     "arguments, 0.4 kB, a zoom's share far past its ends, 0.4 kB, a color, rotation, "
@@ -107,7 +109,8 @@ RAISED = {
     "within the tolerances, 3.2 kB, an Oklab or OkLCh color far past its ends keeps each "
     "channel's sign, 0.9 kB, a linear() segment's sample is held at its point, 0.1 kB, and "
     "the before phase's iterations run past the last where the end time cuts a negative "
-    "delay short, as Level 1 and browsers have them, 0.1 kB",
+    "delay short, as Level 1 and browsers have them, 0.1 kB, and a linear() sample carries "
+    "each step's error and rounds once, 0.7 kB",
     "transitions": "every call taking a spring, a decay or an easing checks it, 3.7 kB, "
     "a transition copies its linear() points, 0.6 kB, a spring's settling time redoes a "
     "bound that underflowed, 1.2 kB, a decay keeps its times and samples within the "
@@ -115,7 +118,8 @@ RAISED = {
     "circ never steps down, 0.2 kB, a spring's settling time keeps its sample within "
     "the tolerances, 3.2 kB, a host easing's NaN is taken as its progress and counted "
     "as misuse, and its infinity keeps equal ends, 0.3 kB, and an Oklab or OkLCh color far "
-    "past its ends keeps each channel's sign, 0.8 kB",
+    "past its ends keeps each channel's sign, 0.8 kB, and a linear() sample carries each "
+    "step's error and rounds once, 0.7 kB",
     "clips": "a track's sample checks its segment's color or rotation mix, 1.1 kB, a "
     "timing's computation checks it, 0.1 kB, a spring's settling time redoes a bound that "
     "underflowed, 1.2 kB, a decay keeps its times and samples within the doubles on the "
@@ -129,7 +133,8 @@ RAISED = {
     "its two ends, 2.9 kB, an iteration record names its iteration across a boundary "
     "between doubles, 0.6 kB, the crossing count takes exact positions, offsets from "
     "a timing's first iteration, 4.5 kB, and it keeps its counts as double-doubles, exact "
-    "past 2^53, 3.0 kB",
+    "past 2^53, 3.0 kB, and a linear() sample carries each step's error and rounds once, "
+    "0.7 kB",
     "everything": "the raises of the parts above",
 }
 

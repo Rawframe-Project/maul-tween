@@ -18,8 +18,8 @@
 # input:
 #
 # - steps() to the bit, the before flag included;
-# - linear() within the bound the oracle gives the library: Chromium
-#   interpolates in doubles too;
+# - linear() within the bound of a plain evaluation in doubles,
+#   6 u |product| + u |result| (the library rounds once, within an ulp);
 # - cubic-bezier() within 1e-7 |dy/dx| + 2^-52 |dy/dt| plus the oracle's
 #   allowance for evaluating y: Chromium solves to 1e-7 in x
 #   (gfx::CubicBezier's epsilon), the library to 1e-14; at 0 and 1, where
@@ -111,6 +111,9 @@ def write(folder):
 def window(curve, x, before):
     """The doubles Chromium's result may lie between."""
     kind, data = curve
+    if kind == oracle.LINEAR:
+        value, bound = oracle.linear(data, x)
+        return oracle.down(value - bound), oracle.up(value + bound)
     if kind != oracle.BEZIER:
         return oracle.expected(curve, x, before)
     value, bound = oracle.bezier(data, x, CHROMIUM_EPSILON)
