@@ -35,32 +35,31 @@ typedef enum Control
     s_setWeight,
 } Control;
 
-// A seek jumped: nothing between is crossed, and a record says so.
+// A seek jumped: nothing between is crossed, and a record says so. A
+// seek leaves the player's time resolved (mtwnSetClipTime).
 static void Jumped(mtwnContext* context, uint32_t player, double now)
 {
     mtwnClipPlay* play = &mtwnPlayerAt(context, player)->play;
     play->swept = mtwnCurrentTime(play, now);
     play->sweptWay = 0;
-    if (!isnan(play->swept))
-    {
-        mtwnPlayerEvent(context, player, mtwn_eventSeek, now, play->swept);
-    }
+    MTWN_ASSERT(!isnan(play->swept));
+    mtwnPlayerEvent(context, player, mtwn_eventSeek, now, play->swept);
 }
 
 // A seek that sweeps: what lies between the time it leaves and the time it
 // reaches is crossed now, at the last update's time; from no time (an idle
-// player), what lies at the time it reaches, as a first update does.
+// player), what lies at the time it reaches, as a first update does. A
+// seek or a finish leaves the player's time resolved (mtwnSetClipTime,
+// mtwnFinishClip).
 static void Swept(mtwnContext* context, uint32_t player, double before, double now)
 {
     mtwnClipPlay* play = &mtwnPlayerAt(context, player)->play;
     play->swept = before;
     double after = mtwnCurrentTime(play, now);
-    if (!isnan(after))
-    {
-        uint32_t queued = context->eventCount;
-        (void)mtwnSweepEvents(context, context->serial, player, after, 0.0, now, now);
-        mtwnSortEvents(context, queued);
-    }
+    MTWN_ASSERT(!isnan(after));
+    uint32_t queued = context->eventCount;
+    (void)mtwnSweepEvents(context, context->serial, player, after, 0.0, now, now);
+    mtwnSortEvents(context, queued);
 }
 
 static mtwnResult Seeking(mtwnContext* context, uint32_t player, Control control, double argument,
