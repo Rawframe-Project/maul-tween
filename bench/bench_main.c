@@ -25,6 +25,8 @@
 #define _CRT_SECURE_NO_WARNINGS
 #endif
 
+#include "bench_clock.h"
+
 #include "maul-tween/clip.h"
 #include "maul-tween/context.h"
 #include "maul-tween/easing.h"
@@ -40,7 +42,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 enum
 {
@@ -96,13 +97,6 @@ static void Report(const char* name, double value, const char* unit)
     {
         printf("%-*s %12.3f %s\n", NAME_WIDTH, name, value, unit);
     }
-}
-
-static double Seconds(void)
-{
-    struct timespec now;
-    timespec_get(&now, TIME_UTC);
-    return (double)now.tv_sec + (double)now.tv_nsec * 1e-9;
 }
 
 static void Check(mtwnResult status, const char* what)
@@ -241,9 +235,9 @@ static void RunValues(double best[VALUE_CASES])
     MakeValues(&values);
     for (int which = 0; which < VALUE_CASES; ++which)
     {
-        double start = Seconds();
+        double start = BenchSeconds();
         s_sink = SampleValues(&values, which, SAMPLES);
-        best[which] = fmin(best[which], (Seconds() - start) * 1e9 / SAMPLES);
+        best[which] = fmin(best[which], (BenchSeconds() - start) * 1e9 / SAMPLES);
     }
 }
 
@@ -333,14 +327,14 @@ static void RunTweens(Tweens* best, mtwnTargetId* changed)
     def.value = (mtwnVec4){100.0f, 0.0f, 0.0f, 0.0f};
     def.duration = 1.0;
     def.easing = quadOut;
-    double start = Seconds();
+    double start = BenchSeconds();
     for (uint32_t i = 0; i < TWEENS; ++i)
     {
         Check(mtwnCreateTarget(context, mtwn_valueScalar, (mtwnVec4){0}, &def.target), "a target");
         mtwnPlayerId id;
         Check(mtwnStartTransition(context, &def, &id), "a transition");
     }
-    double create = Seconds() - start;
+    double create = BenchSeconds() - start;
     best->create = fmin(best->create, create);
     best->bytes = (double)mtwnContext_GetMemoryBytes(context) / TWEENS;
     uint64_t now = 0;
@@ -352,11 +346,11 @@ static void RunTweens(Tweens* best, mtwnTargetId* changed)
         bool report = (u & 1) != 0;
         now += STEP_NS / 2;
         uint32_t total = 0;
-        start = Seconds();
+        start = BenchSeconds();
         Check(
             mtwnContext_Update(context, now, report ? changed : NULL, report ? TWEENS : 0, &total),
             "an update");
-        double took = Seconds() - start;
+        double took = BenchSeconds() - start;
         if (report)
         {
             best->reported = fmin(best->reported, took);
@@ -373,14 +367,14 @@ static void RunTweens(Tweens* best, mtwnTargetId* changed)
 static double EaseNs(const mtwnEasing* easing)
 {
     double sum = 0.0;
-    double start = Seconds();
+    double start = BenchSeconds();
     for (uint32_t i = 0; i < SAMPLES; ++i)
     {
         double eased = 0.0;
         mtwnResult sampled = mtwnSampleEasing(easing, (double)i * (1.0 / SAMPLES), false, &eased);
         sum += sampled == mtwn_success ? eased : (double)NAN;
     }
-    double took = Seconds() - start;
+    double took = BenchSeconds() - start;
     s_sink = sum;
     return took * 1e9 / SAMPLES;
 }
@@ -388,7 +382,7 @@ static double EaseNs(const mtwnEasing* easing)
 static double SpringNs(const mtwnSpring* spring)
 {
     double sum = 0.0;
-    double start = Seconds();
+    double start = BenchSeconds();
     for (uint32_t i = 0; i < SAMPLES; ++i)
     {
         double offset = 0.0;
@@ -396,7 +390,7 @@ static double SpringNs(const mtwnSpring* spring)
             mtwnSampleSpring(spring, 1.0, 0.0, (double)i * (2.0 / SAMPLES), &offset, NULL);
         sum += sampled == mtwn_success ? offset : (double)NAN;
     }
-    double took = Seconds() - start;
+    double took = BenchSeconds() - start;
     s_sink = sum;
     return took * 1e9 / SAMPLES;
 }
@@ -552,9 +546,9 @@ static void RunClips(double* best, Layout layout)
     for (int u = 0; u < UPDATES; ++u)
     {
         now += STEP_NS;
-        double start = Seconds();
+        double start = BenchSeconds();
         Check(mtwnContext_Update(context, now, NULL, 0, NULL), "an update");
-        *best = fmin(*best, Seconds() - start);
+        *best = fmin(*best, BenchSeconds() - start);
     }
     mtwnDestroyContext(context);
 }
