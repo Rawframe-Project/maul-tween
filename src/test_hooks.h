@@ -18,9 +18,10 @@
 #include <stdint.h>
 
 // Has every crossing record of the context's clip players counted, the
-// sweep's shortcuts for records certainly missed or settled off, so a
-// test can check that leaving them out changes nothing. Off as made; the
-// update only branches on it.
+// sweep's shortcuts for records certainly missed or settled off, and a
+// timeline's times at a sweep's start worked out again rather than taken
+// from the player's sweep before, so a test can check that the shortcuts
+// change nothing. Off as made; the update only branches on it.
 void mtwnTestSetCountEvery(mtwnContext* context, bool on);
 
 // What the sharing of players in step held after the last update, over

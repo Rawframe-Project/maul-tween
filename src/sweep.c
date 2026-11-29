@@ -358,61 +358,75 @@ static void CountTimes(const mtwnClipNode* n, const mtwnTiming* timing, double l
     }
 }
 
-// Keeps the model's child time at the sweep's end (k 0), before the
-// count's own replaces it, for the sample after the sweep.
-static void KeepModel(mtwnNodeTime* out, int k, const mtwnTimingResult* result, double local,
-                      double child)
+// A timeline's times at one end of a sweep, its parent's time there,
+// from its timing filled both ways; model, for the sweep's end, keeps the
+// timing model's child time for the sample after the sweep, before the
+// count's own replaces it. Only the timing and the end decide them.
+static void EndTimes(const mtwnClipNode* n, const mtwnTiming* timing, double end,
+                     mtwnNodeTime* model, mtwnEndTimes* out)
 {
-    if (k != 0)
+    double local = end - n->start;
+    mtwnTimingResult result;
+    mtwnComputeTimelineTimingWork(timing, local, false, &result);
+    out->iteration = result.iteration;
+    out->child = isinf(timing->duration)
+                     ? (result.forwards ? result.activeTime * timing->playbackRate : HUGE_VAL)
+                     : result.transformedProgress * timing->duration;
+    if (model != NULL)
     {
-        return;
+        model->modelKnown = result.phase == mtwn_phaseActive && !isnan(result.transformedProgress);
+        model->modelLocal = local;
+        model->modelChild = out->child;
+        model->modelForwards = result.forwards;
     }
-    out->modelKnown = result->phase == mtwn_phaseActive && !isnan(result->transformedProgress);
-    out->modelLocal = local;
-    out->modelChild = child;
-    out->modelForwards = result->forwards;
+    CountTimes(n, timing, local, &result, &out->iteration, &out->child);
+    // Near where a hold meets its time's motion: its active start or end,
+    // an iteration's start (also the end of the one before, and of a
+    // repeat delay), within the margin Missed leaves, as the count's own
+    // times may fall a double either side.
+    double activeStart = n->start + n->timing.delay;
+    out->edge = Near(end, activeStart) || Near(end, activeStart + n->activeDuration) ||
+                (result.phase == mtwn_phaseActive && !Inside(out->child, timing->duration));
+    // Inside its active interval, off its ends and a repeat delay: not
+    // held. At the active start itself the count may reach the start a
+    // double later (rounding through the levels above).
+    out->moving = result.phase == mtwn_phaseActive && result.activeTime > 0.0 &&
+                  result.activeTime < result.activeDuration && !result.inRepeatDelay;
 }
 
 // A timeline's child times at the sweep's ends, whether it stayed in one
-// iteration, and whether it moved at the sweep's start.
-static void Times(const mtwnClipNode* n, const mtwnNodeTime* parent, mtwnNodeTime* out)
+// iteration, and whether it moved at the sweep's start. kept, when not
+// null, holds node's times at the player's last sweep's end, taken for
+// this one's start where its parent's time there is the same double, and
+// takes this one's end.
+static void Times(const mtwnClipNode* n, uint32_t node, const mtwnNodeTime* parent,
+                  mtwnSweptEnd* kept, mtwnNodeTime* out)
 {
     MTWN_ASSERT(n->modelPositions == mtwnModelPositions(&n->timing) &&
                 n->hasPositions == mtwnHasPositions(&n->timing));
-    bool movingAtStart = false;
-    bool atEdge = parent->atEdge;
     mtwnTiming timing = n->timing;
     timing.fill = mtwn_fillBoth;
     double activeStart = n->start + n->timing.delay;
     double ends[2] = {parent->now, parent->before};
-    double iterations[2] = {0.0, 0.0};
-    double children[2] = {0.0, 0.0};
-    for (int k = 0; k < 2; ++k)
+    mtwnEndTimes at[2];
+    EndTimes(n, &timing, ends[0], out, &at[0]);
+    if (kept != NULL && kept->node == node && mtwnSameBits(kept->end, ends[1]))
     {
-        mtwnTimingResult result;
-        mtwnComputeTimelineTimingWork(&timing, ends[k] - n->start, false, &result);
-        iterations[k] = result.iteration;
-        children[k] = isinf(timing.duration)
-                          ? (result.forwards ? result.activeTime * timing.playbackRate : HUGE_VAL)
-                          : result.transformedProgress * timing.duration;
-        KeepModel(out, k, &result, ends[k] - n->start, children[k]);
-        CountTimes(n, &timing, ends[k] - n->start, &result, &iterations[k], &children[k]);
-        // Near where a hold meets its time's motion: its active start or
-        // end, an iteration's start (also the end of the one before, and
-        // of a repeat delay), within the margin Missed leaves, as the
-        // count's own times may fall a double either side.
-        atEdge = atEdge || Near(ends[k], activeStart) ||
-                 Near(ends[k], activeStart + n->activeDuration) ||
-                 (result.phase == mtwn_phaseActive && !Inside(children[k], timing.duration));
-        if (k == 1)
-        {
-            // Inside its active interval, off its ends and a repeat delay:
-            // not held. At the active start itself the count may reach the
-            // start a double later (rounding through the levels above).
-            movingAtStart = result.phase == mtwn_phaseActive && result.activeTime > 0.0 &&
-                            result.activeTime < result.activeDuration && !result.inRepeatDelay;
-        }
+        at[1] = (mtwnEndTimes){kept->child, kept->iteration, kept->edge, kept->moving};
     }
+    else
+    {
+        EndTimes(n, &timing, ends[1], NULL, &at[1]);
+    }
+    if (kept != NULL)
+    {
+        *kept =
+            (mtwnSweptEnd){ends[0], at[0].child, at[0].iteration, node, at[0].edge, at[0].moving};
+    }
+    double iterations[2] = {at[0].iteration, at[1].iteration};
+    double children[2] = {at[0].child, at[1].child};
+    bool atEdge = parent->atEdge || at[0].edge || at[1].edge;
+    bool movingAtStart = at[1].moving;
     // A point interval passed within the sweep holds its time either side
     // but is crossed: its boundary lies between the ends, not near them.
     double low = ends[0] < ends[1] ? ends[0] : ends[1];
@@ -452,7 +466,7 @@ MTWN_NODISCARD static bool Settled(const mtwnClipSlot* clip, const mtwnNodeTime*
         return times[node - 1].sure;
     }
     mtwnNodeTime own;
-    Times(n, parent, &own);
+    Times(n, node, parent, NULL, &own);
     return own.sure;
 }
 
@@ -638,6 +652,14 @@ static void KeepSweep(mtwnSharing* sharing, const SweepKey* key)
     sharing->sweepKept = false;
 }
 
+// Where a player keeps the times of the timeline that is the kept-th met
+// in its sweep: null past the first, or when a test has every time worked
+// out again.
+static mtwnSweptEnd* KeptEnd(const mtwnContext* context, mtwnClipPlay* play, uint32_t kept)
+{
+    return kept < MTWN_SWEPT_ENDS && !context->countEvery ? &play->sweptEnds[kept] : NULL;
+}
+
 bool mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, double to, double rate,
                      double hostFrom, double hostTo)
 {
@@ -686,6 +708,8 @@ bool mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, doub
                         .steady = true,
                         .sure = !context->countEvery,
                         .openStart = !sweep.fromClosed};
+    // The timelines met so far, whose first the player keeps the ends of.
+    uint32_t kept = 0;
     for (uint32_t i = 0; i < clip->nodeCount; ++i)
     {
         const mtwnClipNode* n = &clip->nodes[i];
@@ -702,8 +726,9 @@ bool mtwnSweepEvents(mtwnContext* context, mtwnWork* work, uint32_t player, doub
             }
             else
             {
-                Times(n, parent, &times[i]);
+                Times(n, i + 1, parent, KeptEnd(context, play, kept), &times[i]);
             }
+            ++kept;
         }
         if (!still)
         {

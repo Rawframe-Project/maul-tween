@@ -72,13 +72,15 @@ PARTS = [
 # every part's by what rounding a linear() sample once costs, then the
 # values', the clips' and the whole library's by what an inline floor in
 # the timing costs, and the clips' by what a sample taking a timeline's
-# times from the sweep before it costs.
+# times from the sweep before it costs, then by what a sweep taking a
+# player's first timelines' times at its start from the sweep before
+# costs.
 BUDGETS = {
     "curves": 38300,
     "values": 73900,
     "transitions": 74900,
-    "clips": 185200,
-    "everything": 205900,
+    "clips": 185600,
+    "everything": 206200,
 }
 
 
@@ -137,8 +139,9 @@ RAISED = {
     "between doubles, 0.6 kB, the crossing count takes exact positions, offsets from "
     "a timing's first iteration, 4.5 kB, and it keeps its counts as double-doubles, exact "
     "past 2^53, 3.0 kB, and a linear() sample carries each step's error and rounds once, "
-    "0.7 kB, a timing's floor is inline, 0.3 kB, and a sample takes a timeline's times from "
-    "the sweep before it, 0.7 kB",
+    "0.7 kB, a timing's floor is inline, 0.3 kB, a sample takes a timeline's times from "
+    "the sweep before it, 0.7 kB, and a sweep takes a player's first timelines' times at its "
+    "start from the sweep before, 0.3 kB",
     "everything": "the raises of the parts above",
 }
 

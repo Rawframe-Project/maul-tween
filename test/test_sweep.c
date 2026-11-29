@@ -2,9 +2,11 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // What a sweep leaves out changes nothing:
-// twin contexts play one random clip, one counting every record and one
+// twin contexts play one random clip, one counting every record and
+// working out every timeline's times at each sweep's start, and one
 // leaving out what its parent certainly did not cross or where no
-// iteration started, and hold the same records, bit for bit. The clips
+// iteration started and taking its first timelines' times at a sweep's
+// start from the sweep before, and hold the same records, bit for bit. The clips
 // nest timelines and tracks with delays, iteration starts, directions and
 // rates and repeat delays on times of 1/64 s; frames of 1/64 s start on
 // their boundaries, irregular ones do not; players run forwards, and
