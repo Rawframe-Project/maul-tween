@@ -5,12 +5,12 @@
 // Motion's springs run under Node, and CSS Color 4's conversions.js, each
 // fetched by its pinned version and checked against its pinned hash
 // before it runs, never kept in the repository. What they compute for
-// curves, springs, colors, staggers and timeline positions Maul Tween
-// shares is written, exactly, to test/generated/rival_easing.h,
-// rival_spring.h, rival_color.h, rival_stagger.h and rival_position.h,
-// which test/test_rival_easing.c, test_rival_spring.c,
-// test_rival_color.c, test_rival_stagger.c and test_rival_position.c
-// check. Run by hand, not on every commit, and only through
+// curves, springs, colors, staggers, timeline positions and tween timing
+// Maul Tween shares is written, exactly, to test/generated/rival_easing.h,
+// rival_spring.h, rival_color.h, rival_stagger.h, rival_position.h and
+// rival_timing.h, which test/test_rival_easing.c, test_rival_spring.c,
+// test_rival_color.c, test_rival_stagger.c, test_rival_position.c and
+// test_rival_timing.c check. Run by hand, not on every commit, and only through
 // tools/oracle/run-in-container.sh:
 //
 //     tools/oracle/run-in-container.sh fetch
@@ -524,6 +524,65 @@ for (let attempt = 0; positions.length < 400 && attempt < 100000; ++attempt) {
   }
 }
 
+// GSAP's tween timing: a tween of a duration, repeats, yoyo (with or
+// without yoyoEase), repeat delay, time scale and ease, placed at 0.5 s in
+// a paused timeline, sampled by seeking the timeline on 1/8 s and at
+// each iteration's start and end: the eased ratio and GSAP's iteration.
+const timingEases = ["none", "power1.in", "power2.inOut", "power3.out"];
+const tweens = [];
+const timingSamples = [];
+const tweenStart = 0.5;
+for (let n = 0; n < 60; ++n) {
+  const t = {
+    duration: pick([0.5, 1, 2]),
+    repeat: pick([0, 1, 2, 3, -1]),
+    yoyo: pick([0, 1, 1]),
+    yoyoEase: 0,
+    repeatDelay: pick([0, 0, 0.25, 0.5]),
+    rate: pick([1, 1, 2, 0.5]),
+    ease: Math.floor(random() * timingEases.length),
+  };
+  t.yoyoEase = t.yoyo ? pick([0, 0, 1]) : 0;
+  const timeline = gsap.timeline({ paused: true });
+  const target = { v: 0 };
+  const vars = {
+    v: 1,
+    duration: t.duration,
+    repeat: t.repeat,
+    yoyo: t.yoyo === 1,
+    repeatDelay: t.repeatDelay,
+    ease: timingEases[t.ease],
+    immediateRender: false,
+    // Rendered at once, not at the next tick: a paused timeline has none.
+    lazy: false,
+  };
+  if (t.yoyoEase) {
+    vars.yoyoEase = true;
+  }
+  // gsap.to gives the tween; a timeline's to() gives the timeline.
+  const tween = gsap.to(target, vars);
+  timeline.add(tween, tweenStart);
+  tween.timeScale(t.rate);
+  const cycle = (t.duration + t.repeatDelay) / t.rate;
+  const end = Math.min(timeline.duration(), tweenStart + 6 * cycle);
+  const times = new Set();
+  for (let k = 0; k * 0.125 <= end; ++k) {
+    times.add(k * 0.125);
+  }
+  for (let k = 0; tweenStart + k * cycle <= end; ++k) {
+    times.add(tweenStart + k * cycle);
+    if (tweenStart + k * cycle + t.duration / t.rate <= end) {
+      times.add(tweenStart + k * cycle + t.duration / t.rate);
+    }
+  }
+  const index = tweens.length;
+  tweens.push(t);
+  for (const time of [...times].sort((a, b) => a - b)) {
+    timeline.time(time, true);
+    timingSamples.push({ tween: index, time, ratio: tween.ratio, iteration: tween.iteration() });
+  }
+}
+
 function header(guard, about, body) {
   return [
     "// SPDX-License-Identifier: MIT",
@@ -622,6 +681,32 @@ const outputs = {
       "};",
     ],
   ),
+  "rival_timing.h": header(
+    "MTWN_RIVAL_TIMING_H",
+    [
+      "GSAP 3.15.0's tween timing, run under Node: each tween's duration,",
+      "repeats (-1 endless), yoyo, yoyoEase, repeat delay, time scale and",
+      `ease (${timingEases.map((e, i) => `${i} ${e}`).join(", ")}), placed at ${tweenStart} s in a`,
+      "paused timeline; then each sample's tween, timeline time, eased ratio",
+      "and GSAP's iteration.",
+    ],
+    [
+      `#define RIVAL_TWEEN_START ${tweenStart}`,
+      "",
+      "static const RivalTween s_rivalTweens[] = {",
+      ...tweens.map(
+        (t) =>
+          `    {${t.duration}, ${t.repeat}, ${t.yoyo}, ${t.yoyoEase}, ${t.repeatDelay}, ${t.rate}, ${t.ease}},`,
+      ),
+      "};",
+      "",
+      "static const RivalTimingSample s_rivalTimingSamples[] = {",
+      ...timingSamples.map(
+        (s) => `    {${s.tween}, ${hex(s.time)}, ${hex(s.ratio)}, ${s.iteration}},`,
+      ),
+      "};",
+    ],
+  ),
   "rival_color.h": header(
     "MTWN_RIVAL_COLOR_H",
     [
@@ -660,6 +745,6 @@ if (stale > 0) {
 }
 if (checking) {
   console.log(
-    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts`,
+    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens`,
   );
 }
