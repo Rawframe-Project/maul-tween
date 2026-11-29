@@ -62,7 +62,7 @@ Never edit these by hand; change the generator and run it.
 | `test/generated/zoom_cases.h` | `tools/oracle/zoom_oracle.py`, scales and the zoom in 60-digit decimals | `python3 tools/oracle/zoom_oracle.py` | `--check` |
 | `test/generated/easing_cases.h` | `tools/oracle/easing_oracle.py`, CSS's `steps()`, `linear()` and `cubic-bezier()` exactly | `python3 tools/oracle/easing_oracle.py` | `--check` |
 | `test/generated/cycle_cases.h` | `tools/oracle/cycle_oracle.py`, a repeat delay's cycles where the position passes the doubles, with an exponent without bounds | `python3 tools/oracle/cycle_oracle.py` | `--check` |
-| `test/generated/rival_easing.h`, `rival_spring.h`, `rival_color.h`, `rival_stagger.h`, `rival_position.h` | `tools/oracle/rivals.mjs`: GSAP 3.15.0, tween.js 25.0.0, Motion's springs and CSS Color 4's `conversions.js` under Node | `tools/oracle/run-in-container.sh fetch`, then `tools/oracle/run-in-container.sh rivals` | by hand, `--check` |
+| `test/generated/rival_easing.h`, `rival_spring.h`, `rival_color.h`, `rival_stagger.h`, `rival_position.h`, `rival_timing.h` | `tools/oracle/rivals.mjs`: GSAP 3.15.0, tween.js 25.0.0, Motion's springs and CSS Color 4's `conversions.js` under Node | `tools/oracle/run-in-container.sh fetch`, then `tools/oracle/run-in-container.sh rivals` | by hand, `--check` |
 | `test/generated/fuzz_seeds_<target>.h` | `tools/fuzz_seeds.py`, a minimized corpus | `python3 tools/fuzz_seeds.py write <target> <corpus>` | no |
 
 The rivals' code and Chromium run only through `tools/oracle/run-in-container.sh`, never on the host:
