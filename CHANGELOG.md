@@ -7,6 +7,19 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.1.3](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.2...v1.1.3) (2026-11-29)
+
+This release rounds a `linear()` sample once, so it is correctly rounded unless its line nearly cancels there; where the line crosses 0 a sample could lose its sign or be millions of ulps off ([#353](https://github.com/Rawframe-Project/maul-tween/pull/353)). Clip players that share no samples update about 8% faster in a context that makes event records, with every result the same bits ([#359](https://github.com/Rawframe-Project/maul-tween/pull/359)). The API and the ABI are unchanged.
+
+### Changed
+
+- Values change for these hosts only; every other result is the same bits: a host sampling a `linear()` easing, whether in a keyframe, a transition or a clip, a rough easing (`linear()` through its points) or a `mtwnFitLinearEasing` result, sees each sample whose step-by-step rounding was not already the correctly rounded value move by an ulp or more, and by far more where the line crosses 0. A clip timeline eased by `linear()` moves its children's times with it, so their event records' times, and a count where a crossing sat within that rounding of a sweep's end, may move too. Hosts that replay or compare frames across versions see these bits move ([#353](https://github.com/Rawframe-Project/maul-tween/pull/353)).
+- In a context that makes event records, a clip player whose time no other player of its clip shares takes each timeline's times from its sweep of events instead of working them out again, and the timing computes its floors inline: 1,000 players of the bench's clip spread 1 ms apart update in 0.214 ms where they took 0.233 ms, and those in step as before ([#359](https://github.com/Rawframe-Project/maul-tween/pull/359)).
+
+### Fixed
+
+- A `linear()` sample carries each difference and the product with its exact error and rounds once ([#353](https://github.com/Rawframe-Project/maul-tween/pull/353)). It rounded six times, and where the product nearly cancelled the segment's start the product's rounding stood against a far smaller result: `linear(-0.3, 0.7)` at 0.3 gave 0 for -1.6653345369377347e-17, and `linear(-0.3, 0.5)` at 0.375 gave 2^-54 for 2^-57. Away from 0 the error was up to 2 ulps.
+
 ## [1.1.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.1...v1.1.2) (2026-11-29)
 
 This release makes `mtwnComputeTiming` follow Web Animations Level 1 in the one corner where it departed from it, which Chromium also follows ([#343](https://github.com/Rawframe-Project/maul-tween/pull/343)): the before phase of a node whose negative delay cuts its active interval short. Values and event records change there only. The API and the ABI are unchanged.
