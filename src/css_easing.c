@@ -273,10 +273,12 @@ MTWN_NODISCARD static bool Moderate(const mtwnLinearPoint* a, const mtwnLinearPo
 }
 
 // a's output + ((x - a's input) / (b's input - a's input)) (b's output -
-// a's output), rounded once: each difference and the product carried with
-// its exact error, the share with its remainder, so only the last sum
-// rounds, to within half an ulp but for error terms far below the result
-// (a few in 2^100 of it) and any that underflow.
+// a's output): each difference and the product carried with its exact
+// error, the share with its remainder, so only the last sum rounds. The
+// terms still rounded or dropped are a few u^2 of the product (u = 2^-53),
+// so the sample is within half an ulp of the exact value plus those:
+// correctly rounded unless the line nearly cancels there, where the
+// product is some 2^50 times the result or more.
 static double Interpolated(const mtwnLinearPoint* a, const mtwnLinearPoint* b, double x)
 {
     double offsetError = 0.0;

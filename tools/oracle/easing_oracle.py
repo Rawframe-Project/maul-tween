@@ -13,8 +13,9 @@
 # - linear() canonicalizes its points as the caller's array holds them,
 #   in doubles, which the library must write to the bit, and interpolates
 #   between them in exact rationals; the library carries each step's
-#   error and rounds once, so it must give one of the two doubles around
-#   the result;
+#   error and rounds once, within half an ulp plus a few u^2 of the
+#   product, so on these inputs, where no line nearly cancels, it must give
+#   one of the two doubles around the result;
 # - cubic-bezier() is solved for x(t) = x by bisection in 60-digit
 #   decimals. The library solves to 1e-14 in x or a bracket under 2^-52
 #   in t (docs/internals/easing.md), so it must give a double within
