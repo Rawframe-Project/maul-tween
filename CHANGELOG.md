@@ -9,15 +9,16 @@ built against another minor version's headers is refused with
 
 ## [1.1.4](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.3...v1.1.4) (2026-11-29)
 
-
-### Fixed
-
-* **player:** sweep an idle player as a first update does ([#363](https://github.com/Rawframe-Project/maul-tween/issues/363)) ([761416d](https://github.com/Rawframe-Project/maul-tween/commit/761416d01349fd53d8d6c4d80a8c4ed5e1726d80))
-
+This release makes `mtwnClipPlayer_Sweep` on an idle player cross what lies at the time it reaches, as its header promised and as `mtwnClipPlayer_Finish` already did, where it jumped instead ([#363](https://github.com/Rawframe-Project/maul-tween/pull/363)). Clip players that share no samples update about 7% faster again in a context that makes event records, with every result the same bits and no more memory ([#361](https://github.com/Rawframe-Project/maul-tween/pull/361)). The API and the ABI are unchanged.
 
 ### Changed
 
-* **player:** take a sweep's start times from the sweep before ([#361](https://github.com/Rawframe-Project/maul-tween/issues/361)) ([d9e3054](https://github.com/Rawframe-Project/maul-tween/commit/d9e3054637971c0afc7948a91dce7aabd0968215)), closes [#358](https://github.com/Rawframe-Project/maul-tween/issues/358)
+- Event records change for these hosts only; every other result is the same bits: a host that calls `mtwnClipPlayer_Sweep` on an idle player, one canceled for instance, gets the records of what lies at the time reached (starts, ends and marks exactly there) instead of one seek record. No value or velocity changes. Hosts that replay or compare frames across versions see these records change ([#363](https://github.com/Rawframe-Project/maul-tween/pull/363)).
+- A clip player's sweep of events takes its first two timelines' times at its start from its sweep before, where its time did not jump, instead of working them out again: 1,000 players of the bench's clip spread 1 ms apart update in 0.201 ms where they took 0.215 ms, and 20,000 in 4.17 ms where they took 4.57 ms; those in step as before. A context's memory is the same ([#361](https://github.com/Rawframe-Project/maul-tween/pull/361)).
+
+### Fixed
+
+- `mtwnClipPlayer_Sweep` on an idle player crosses what lies at the time it reaches, as a first update does ([#363](https://github.com/Rawframe-Project/maul-tween/pull/363)). It was sent to a jump, which left a seek record and crossed nothing, so a mark exactly at the sweep's target was never recorded; `mtwnClipPlayer_Finish` on an idle player already swept.
 
 ## [1.1.3](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.2...v1.1.3) (2026-11-29)
 
