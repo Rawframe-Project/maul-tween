@@ -189,6 +189,34 @@ jobs:
       preset: linux-clang-20-nightly
       timeout: 30
 
+  # Web Animations timing in a real browser, at night and on a manual run:
+  # the cases tools/oracle/timing_page.py writes, run in Chrome for
+  # Testing 153 in the oracle's container and compared with the oracle's
+  # results. The browser is downloaded and its hash checked by
+  # run-in-container.sh fetch-chromium; the container's image is pinned by
+  # digest.
+  chromium:
+    needs: changes
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch Chromium
+        run: MTWN_CHROMIUM_DIR="$RUNNER_TEMP/chromium-1243" tools/oracle/run-in-container.sh fetch-chromium
+      - name: Timing against Chromium
+        run: |
+          python3 tools/oracle/timing_page.py write "$RUNNER_TEMP/page"
+          MTWN_CHROMIUM_DIR="$RUNNER_TEMP/chromium-1243" \
+            tools/oracle/run-in-container.sh chromium "$RUNNER_TEMP/page/timing.html" > "$RUNNER_TEMP/page.log"
+          out=$(sed -n 's/^run-in-container: the page.s text is also in //p' "$RUNNER_TEMP/page.log")
+          [ -n "$out" ] || { tail -n 5 "$RUNNER_TEMP/page.log"; exit 1; }
+          python3 tools/oracle/timing_page.py compare "$out/timing.txt"
+
   # The public headers alone under MSVC's cl, as C17 and C++17 with /W4 /WX:
   # consumers may compile them with it, though it cannot build the library.
   msvc-headers:
@@ -356,7 +384,7 @@ jobs:
   # renaming a job never touches the ruleset.
   required:
     if: always()
-    needs: [changes, docs, zizmor, checks, build, nightly, msvc-headers, fuzz, web, prune-caches]
+    needs: [changes, docs, zizmor, checks, build, nightly, chromium, msvc-headers, fuzz, web, prune-caches]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

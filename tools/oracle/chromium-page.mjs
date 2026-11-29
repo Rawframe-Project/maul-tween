@@ -98,4 +98,6 @@ try {
 } finally {
   browser.kill();
 }
-process.exit(status);
+// Not process.exit(), which cuts a piped stdout short at 64 kB: the
+// process ends once the browser has and the text is written.
+process.exitCode = status;
