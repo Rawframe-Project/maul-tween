@@ -2,15 +2,16 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // The rivals as an oracle: GSAP, tween.js and
-// Motion's springs run under Node, and CSS Color 4's conversions.js, each
-// fetched by its pinned version and checked against its pinned hash
-// before it runs, never kept in the repository. What they compute for
-// curves, springs, colors, staggers, timeline positions and tween timing
-// Maul Tween shares is written, exactly, to test/generated/rival_easing.h,
-// rival_spring.h, rival_color.h, rival_stagger.h, rival_position.h and
-// rival_timing.h, which test/test_rival_easing.c, test_rival_spring.c,
-// test_rival_color.c, test_rival_stagger.c, test_rival_position.c and
-// test_rival_timing.c check. Run by hand, not on every commit, and only through
+// Motion's springs and inertia run under Node, and CSS Color 4's
+// conversions.js, each fetched by its pinned version and checked against
+// its pinned hash before it runs, never kept in the repository. What they
+// compute for curves, springs, inertia, colors, staggers, timeline
+// positions and tween timing Maul Tween shares is written, exactly, to
+// test/generated/rival_easing.h, rival_spring.h, rival_inertia.h,
+// rival_color.h, rival_stagger.h, rival_position.h and rival_timing.h,
+// which test/test_rival_easing.c, test_rival_spring.c,
+// test_rival_inertia.c, test_rival_color.c, test_rival_stagger.c,
+// test_rival_position.c and test_rival_timing.c check. Run by hand, not on every commit, and only through
 // tools/oracle/run-in-container.sh:
 //
 //     tools/oracle/run-in-container.sh fetch
@@ -282,7 +283,7 @@ for (const mode of ["in", "out", "inOut"]) {
 // Motion's spring by stiffness, damping and mass, from an origin to a
 // target with a velocity in units per second, sampled every 20 ms for 2
 // s; its rest thresholds set so small it never snaps to the target.
-const { spring } = load("motionDom");
+const { spring, inertia } = load("motionDom");
 const springs = [];
 for (const [stiffness, damping, mass, origin, target, velocity] of [
   [100, 10, 1, 0, 1, 0],
@@ -310,6 +311,55 @@ for (const [stiffness, damping, mass, origin, target, velocity] of [
     velocities.push(generator.velocity(i * 20));
   }
   springs.push({ params: [stiffness, damping, mass, origin, target, velocity], values, velocities });
+}
+
+// Motion's inertia: a decay of power times the velocity over a time
+// constant in ms, optionally to a target modifyTarget snapped, and between
+// optional bounds a spring of bounceStiffness and bounceDamping (mass 1)
+// from the first frame that finds it past one. Each case is sampled
+// frame by frame, as Motion is driven, every frame ms for 2 s, its rest
+// thresholds so small it never snaps; a bound or target of none is
+// infinity or NaN.
+const inertias = [];
+const inertiaSamples = [];
+for (const [power, timeConstant, stiffness, damping, origin, velocity, min, max, page, frame] of [
+  [0.8, 325, 500, 10, 0, 1000, -Infinity, Infinity, NaN, 16],
+  [0.8, 325, 500, 10, 100, -2500, -Infinity, Infinity, NaN, 16],
+  [0.5, 700, 500, 10, 0, 300, -Infinity, Infinity, NaN, 10],
+  [0.8, 325, 500, 10, 40, 1500, -Infinity, Infinity, 320, 16],
+  [0.8, 325, 500, 10, 40, 1500, 0, 600, NaN, 16],
+  [0.8, 325, 500, 10, 40, 1500, 0, 600, NaN, 1],
+  [0.8, 325, 300, 20, 100, -2000, 0, 600, NaN, 16],
+  [0.8, 325, 500, 10, 700, 200, 0, 600, NaN, 16],
+  [0.8, 325, 500, 10, 40, 300, 0, 600, NaN, 16],
+  [0.6, 200, 1000, 30, -50, 4000, -Infinity, 0, NaN, 8],
+]) {
+  const generator = inertia({
+    keyframes: [origin],
+    velocity,
+    power,
+    timeConstant,
+    bounceStiffness: stiffness,
+    bounceDamping: damping,
+    min: Number.isFinite(min) ? min : undefined,
+    max: Number.isFinite(max) ? max : undefined,
+    modifyTarget: Number.isNaN(page) ? undefined : (v) => page * Math.round(v / page),
+    restDelta: 1e-300,
+    restSpeed: 1e-300,
+  });
+  const index = inertias.length;
+  inertias.push([power, timeConstant, stiffness, damping, origin, velocity, min, max, page, frame]);
+  for (let t = 0; t <= 2000; t += frame) {
+    inertiaSamples.push({ index, time: t, value: generator.next(t).value });
+  }
+}
+
+// A bound or a value as a C literal: infinity as HUGE_VAL.
+function bound(value) {
+  if (value === Infinity) {
+    return "HUGE_VAL";
+  }
+  return value === -Infinity ? "-HUGE_VAL" : hex(value);
 }
 
 // conversions.js from gamma sRGB, each channel a float as Maul Tween's
@@ -707,6 +757,27 @@ const outputs = {
       "};",
     ],
   ),
+  "rival_inertia.h": header(
+    "MTWN_RIVAL_INERTIA_H",
+    [
+      "Motion 14.2.0's inertia (motion-dom), run under Node frame by frame:",
+      "power, time constant in ms, bounce stiffness and damping, origin,",
+      "velocity per second, min and max (infinite for none), the page",
+      "modifyTarget snaps to (NaN for none) and the frame in ms; then each",
+      "sample's case, time in ms and value.",
+    ],
+    [
+      "#define RIVAL_NAN ((double)NAN)",
+      "",
+      "static const RivalInertia s_rivalInertias[] = {",
+      ...inertias.map((c) => `    {{${c.map(bound).join(", ")}}},`),
+      "};",
+      "",
+      "static const RivalInertiaSample s_rivalInertiaSamples[] = {",
+      ...inertiaSamples.map((x) => `    {${x.index}, ${x.time}, ${hex(x.value)}},`),
+      "};",
+    ],
+  ),
   "rival_color.h": header(
     "MTWN_RIVAL_COLOR_H",
     [
@@ -745,6 +816,6 @@ if (stale > 0) {
 }
 if (checking) {
   console.log(
-    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens`,
+    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens, ${inertias.length} inertias`,
   );
 }

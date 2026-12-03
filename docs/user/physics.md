@@ -53,6 +53,8 @@ mtwnResult stopped = mtwnComputeBoundedDecayStopTime(&scroll, 40.0, 1500.0, 0.5,
 
 A start already past a bound is the spring's from the start. Either bound may be infinite, for none.
 
+To port Motion's `inertia`, make the decay with `mtwnMakeDecay(1000 / timeConstant)` and start it with velocity `amplitude * 1000 / timeConstant`, where the amplitude is `power * velocity`, or the target less the origin when `modifyTarget` moves the target: Motion keeps the time constant and changes the amplitude, so the start velocity changes with it, where `mtwnMakeDecayToRest` keeps the velocity and changes the rate. The bounce is `mtwnMakeSpring(bounceStiffness, bounceDamping, 1)`. The coast then samples as Motion's to rounding. A bounded one differs where it reaches a bound: Motion hands it to its spring at the first frame that finds it past the bound, from where it is then, so its bounce depends on the frame rate; Maul Tween hands it over at the exact time it reaches the bound, up to a frame earlier, the same at any frame rate. Motion also snaps a coast or a bounce within `restDelta` (0.5 by default) to its end; `mtwnComputeBoundedDecayStopTime` gives the time a host snaps it.
+
 `mtwnApplyRubberBand` gives iOS's resistance when content is dragged past its edge, `c x d / (c x + d)` with iOS's coefficient `c` of 0.55, and `mtwnInvertRubberBand` the drag that moves content a given distance past it. Both give their result through a pointer and return a status: they refuse a dimension or a coefficient that is not above 0, and a NaN drag or offset, where they used to give 0.
 
 ## Punch and shake
