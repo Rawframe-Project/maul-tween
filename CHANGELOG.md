@@ -9,11 +9,17 @@ built against another minor version's headers is refused with
 
 ## [1.2.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.4...v1.2.0) (2026-12-04)
 
+This release adds two things clips lacked: a track that starts from whatever its target shows, as Web Animations' implicit first keyframe and an editor's capture blend do ([#367](https://github.com/Rawframe-Project/maul-tween/pull/367)), and spans, keyed intervals that give start and end records, as animation notify states do ([#371](https://github.com/Rawframe-Project/maul-tween/pull/371)). Every result of a call that existed before is the same bits. Two public structs gain a field, so the binary interface changes: a program built against 1.1's headers is refused with `mtwn_errorVersion` and must be rebuilt.
 
 ### Added
 
-* **clip:** add keyed spans that give start and end records ([#371](https://github.com/Rawframe-Project/maul-tween/issues/371)) ([7a03e39](https://github.com/Rawframe-Project/maul-tween/commit/7a03e39d1614a1233d519b662592c98cd7a2b05b)), closes [#370](https://github.com/Rawframe-Project/maul-tween/issues/370)
-* **clip:** start a track from what lies under it ([#367](https://github.com/Rawframe-Project/maul-tween/issues/367)) ([ef64341](https://github.com/Rawframe-Project/maul-tween/commit/ef64341589a2918ee77f950eb3e89b894cfc9cca))
+- `mtwnClipTrackDef.fromUnderlying`: over its first segment the track holds its second keyframe's value and fades in over what lies under it in its target (the base, or what players made before it wrote this update). Its binding's weight is scaled by the first keyframe's easing of the segment's progress, kept from 0 to 1. Its velocity takes in the moving weight. It needs a linear first segment and a second that is neither Catmull-Rom nor monotone, and it cannot be constant speed or incremental; `mtwnClip_AddTrack` refuses the rest as misuse. `mtwnClipTrack.fromUnderlying` reads it back ([#367](https://github.com/Rawframe-Project/maul-tween/pull/367)).
+- `mtwnClip_AddSpan` adds a span (`mtwn_nodeSpan`): an interval placed as a mark is. Each time playback crosses its start or its end, either way, it gives a `mtwn_eventStart` or `mtwn_eventEnd` record with the host's key in `mtwnEvent.key`, counted exactly as a track's records are. Like a mark, it is not a previous child and does not lengthen its parent. A duration that is not above 0 and finite is refused as misuse. `mtwnClip_GetNode` reads a span's kind, start, end, key and duration ([#371](https://github.com/Rawframe-Project/maul-tween/pull/371)).
+
+### Changed
+
+- The binary interface: `mtwnClipTrackDef` and `mtwnClipTrack` each gain a field, so `MTWN_ABI_VERSION` and the shared library's SOVERSION move to 1.2. A context with task groups takes 8 bytes more for each track result it can stage ([#367](https://github.com/Rawframe-Project/maul-tween/pull/367)).
+- Clip players that use neither feature update with up to about 1% more instructions, for the checks the fade adds ([#367](https://github.com/Rawframe-Project/maul-tween/pull/367)).
 
 ## [1.1.4](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.3...v1.1.4) (2026-11-29)
 
