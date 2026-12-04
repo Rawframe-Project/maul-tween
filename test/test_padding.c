@@ -124,6 +124,7 @@ static void ClipTrackDefOver(const mtwnClipTrackDef* d, mtwnClipTrackDef* out)
     out->keyframes = d->keyframes;
     out->constantSpeed = d->constantSpeed;
     out->incremental = d->incremental;
+    out->fromUnderlying = d->fromUnderlying;
 }
 
 static void ClipTimelineDefOver(const mtwnClipTimelineDef* d, mtwnClipTimelineDef* out)

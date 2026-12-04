@@ -74,13 +74,15 @@ PARTS = [
 # the timing costs, and the clips' by what a sample taking a timeline's
 # times from the sweep before it costs, then by what a sweep taking a
 # player's first timelines' times at its start from the sweep before
-# costs.
+# costs, then the clips' and the transitions' by what a track fading in
+# from what lies under it costs, the transitions' in the context's plan
+# of the larger staged track results.
 BUDGETS = {
     "curves": 38300,
     "values": 73900,
-    "transitions": 74900,
-    "clips": 185600,
-    "everything": 206200,
+    "transitions": 75100,
+    "clips": 188900,
+    "everything": 209700,
 }
 
 
@@ -124,7 +126,8 @@ RAISED = {
     "the tolerances, 3.2 kB, a host easing's NaN is taken as its progress and counted "
     "as misuse, and its infinity keeps equal ends, 0.3 kB, and an Oklab or OkLCh color far "
     "past its ends keeps each channel's sign, 0.8 kB, and a linear() sample carries each "
-    "step's error and rounds once, 0.7 kB",
+    "step's error and rounds once, 0.7 kB, and the context plans larger staged track "
+    "results for a track that fades in, 0.1 kB",
     "clips": "a track's sample checks its segment's color or rotation mix, 1.1 kB, a "
     "timing's computation checks it, 0.1 kB, a spring's settling time redoes a bound that "
     "underflowed, 1.2 kB, a decay keeps its times and samples within the doubles on the "
@@ -141,7 +144,8 @@ RAISED = {
     "past 2^53, 3.0 kB, and a linear() sample carries each step's error and rounds once, "
     "0.7 kB, a timing's floor is inline, 0.3 kB, a sample takes a timeline's times from "
     "the sweep before it, 0.7 kB, and a sweep takes a player's first timelines' times at its "
-    "start from the sweep before, 0.3 kB",
+    "start from the sweep before, 0.3 kB, and a track fades in from what lies under it, "
+    "3.2 kB",
     "everything": "the raises of the parts above",
 }
 

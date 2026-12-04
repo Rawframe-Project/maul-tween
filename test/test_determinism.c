@@ -3,7 +3,7 @@
 //
 // Determinism: a fixed scenario of every value kind,
 // every transition spec and clips of nested repeating timelines, marks,
-// incremental and added tracks under seeks, reverses, rate changes and
+// incremental, added and fading tracks under seeks, reverses, rate changes and
 // pauses, with a spell of reduced motion, updated over 600 irregular
 // frames; staggers of a grid and of a seeded order; and the parts no
 // target holds, sampled across and past their range: paths of every
@@ -38,7 +38,7 @@
 #include <string.h>
 
 // The scenario's hash, the same everywhere.
-static const uint64_t s_expected = 0x94b30ee8d74a74dcu;
+static const uint64_t s_expected = 0xcaff06412ba72e6eu;
 
 enum
 {
@@ -212,6 +212,8 @@ static void AddTrack(World* w, mtwnNode parent, uint32_t slot, mtwnValueKind kin
     track.timing.iterations = incremental ? 3.0 : 1.0;
     track.timing.direction = slot % 2 == 0 ? mtwn_directionNormal : mtwn_directionAlternate;
     track.incremental = incremental;
+    // The color fades in from what lies under it.
+    track.fromUnderlying = kind == mtwn_valueColor;
     mtwnNode node;
     CHECK(mtwnClip_AddTrack(w->context, w->clip, &track, &node) == mtwn_success, "a track");
 }
