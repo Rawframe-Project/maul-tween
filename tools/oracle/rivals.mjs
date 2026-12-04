@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sirac Ozmen
 //
-// The rivals as an oracle: GSAP, tween.js, Motion's springs and inertia
-// and three.js's Catmull-Rom curves run under Node, and CSS Color 4's
-// conversions.js, each fetched by its pinned version and checked against
-// its pinned hash before it runs, never kept in the repository. What they
-// compute for curves, springs, inertia, splines, colors, staggers,
-// timeline positions and tween timing Maul Tween shares is written,
-// exactly, to test/generated/rival_easing.h, rival_spring.h,
-// rival_inertia.h, rival_spline.h, rival_color.h, rival_stagger.h,
+// The rivals as an oracle: GSAP, tween.js, Motion's springs and inertia,
+// three.js's Catmull-Rom curves and d3-shape's monotone curves run under
+// Node, and CSS Color 4's conversions.js, each fetched by its pinned
+// version and checked against its pinned hash before it runs, never kept
+// in the repository. What they compute for curves, springs, inertia,
+// splines, monotone curves, colors, staggers, timeline positions and tween
+// timing Maul Tween shares is written, exactly, to
+// test/generated/rival_easing.h, rival_spring.h, rival_inertia.h,
+// rival_spline.h, rival_monotone.h, rival_color.h, rival_stagger.h,
 // rival_position.h and rival_timing.h, which test/test_rival_easing.c,
 // test_rival_spring.c, test_rival_inertia.c, test_rival_spline.c,
-// test_rival_color.c, test_rival_stagger.c, test_rival_position.c and
-// test_rival_timing.c check. Run by hand, not on every commit, and only through
+// test_rival_monotone.c, test_rival_color.c, test_rival_stagger.c,
+// test_rival_position.c and test_rival_timing.c check. Run by hand, not on every commit, and only through
 // tools/oracle/run-in-container.sh:
 //
 //     tools/oracle/run-in-container.sh fetch
@@ -81,6 +82,23 @@ const packages = {
     name: "motion-dom",
     main: "dist/cjs/index.js",
     needs: ["motionUtils"],
+  },
+  d3Path: {
+    spec: "d3-path@3.1.0",
+    file: "d3-path-3.1.0.tgz",
+    integrity:
+      "sha512-p3KP5HCf/bvjBSSKuXid6Zqijx7wIfNW+J/maPs+iwR35at5JCbLUT0LzF1cnjbCHWhqzQTIN2Jpe8pRebIEFQ==",
+    name: "d3-path",
+    main: "dist/d3-path.js",
+  },
+  d3Shape: {
+    spec: "d3-shape@3.2.0",
+    file: "d3-shape-3.2.0.tgz",
+    integrity:
+      "sha512-SaLBuwGm3MOViRq2ABk3eLoxwZELpH6zhl3FbAoJ7Vm1gofKx6El1Ib5z23NUEhF9AsGl7y+dzLe5Cw2AArGTA==",
+    name: "d3-shape",
+    main: "dist/d3-shape.js",
+    needs: ["d3Path"],
   },
   three: {
     spec: "three@0.187.0",
@@ -390,6 +408,36 @@ for (const points of [
     }
     splines.push({ alpha, points, samples });
   }
+}
+
+// d3-shape's curveMonotoneX through points of x from 0 to 1, rising,
+// turning, flat, unevenly spaced and of two points: its path's cubic
+// Bezier controls per segment, read back from the path d3-path writes.
+// Their packages are ES modules, so the UMD builds take the global branch:
+// d3-path's first, which d3-shape's then extends.
+load("d3Path");
+load("d3Shape");
+const d3 = globalThis.d3;
+const monotones = [];
+for (const points of [
+  [[0, 0], [0.25, 1], [0.5, 1.5], [1, 4]],
+  [[0, 0], [0.2, 3], [0.45, -1], [0.7, 2], [1, 0]],
+  [[0, 1], [0.3, 1], [0.6, 2], [0.8, 2], [1, 5]],
+  [[0, 10], [0.05, 9], [0.5, -20], [0.55, -19], [1, 3]],
+  [[0, 2], [1, -3]],
+  [[0, 0], [0.125, 0.5], [0.375, 0.25], [0.5, 2], [0.625, 2.25], [0.875, 1], [1, 1.5]],
+]) {
+  // digits(null): every number in full, where d3-shape 3.2 rounds to 3 places.
+  const text = d3.line().digits(null).curve(d3.curveMonotoneX)(points);
+  const numbers = text.match(/-?[0-9.]+(e[-+]?[0-9]+)?/g).map(Number);
+  // M x0,y0 then per segment C x1,y1,x2,y2,x3,y3; two points are a line.
+  const controls = [];
+  if (/C/.test(text)) {
+    for (let i = 2; i + 5 < numbers.length; i += 6) {
+      controls.push(numbers.slice(i, i + 4));
+    }
+  }
+  monotones.push({ points, controls });
 }
 
 // A bound or a value as a C literal: infinity as HUGE_VAL.
@@ -832,6 +880,22 @@ const outputs = {
       "};",
     ],
   ),
+  "rival_monotone.h": header(
+    "MTWN_RIVAL_MONOTONE_H",
+    [
+      "d3-shape 3.2.0's curveMonotoneX, run under Node: each curve's point",
+      "count and points (x, y), then its segments' cubic Bezier controls",
+      "x1, y1, x2, y2 (none for two points, which d3 draws as a line).",
+    ],
+    [
+      "static const RivalMonotone s_rivalMonotones[] = {",
+      ...monotones.map(
+        (c) =>
+          `    {${c.points.length}, ${c.controls.length}, {${c.points.map((p) => `{${p.map(hex).join(", ")}}`).join(", ")}}, {${c.controls.map((q) => `{${q.map(hex).join(", ")}}`).join(", ")}}},`,
+      ),
+      "};",
+    ],
+  ),
   "rival_color.h": header(
     "MTWN_RIVAL_COLOR_H",
     [
@@ -870,6 +934,6 @@ if (stale > 0) {
 }
 if (checking) {
   console.log(
-    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens, ${inertias.length} inertias, ${splines.length} splines`,
+    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens, ${inertias.length} inertias, ${splines.length} splines, ${monotones.length} monotones`,
   );
 }
