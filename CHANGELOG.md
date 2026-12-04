@@ -7,6 +7,14 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.2.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.4...v1.2.0) (2026-12-04)
+
+
+### Added
+
+* **clip:** add keyed spans that give start and end records ([#371](https://github.com/Rawframe-Project/maul-tween/issues/371)) ([7a03e39](https://github.com/Rawframe-Project/maul-tween/commit/7a03e39d1614a1233d519b662592c98cd7a2b05b)), closes [#370](https://github.com/Rawframe-Project/maul-tween/issues/370)
+* **clip:** start a track from what lies under it ([#367](https://github.com/Rawframe-Project/maul-tween/issues/367)) ([ef64341](https://github.com/Rawframe-Project/maul-tween/commit/ef64341589a2918ee77f950eb3e89b894cfc9cca))
+
 ## [1.1.4](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.3...v1.1.4) (2026-11-29)
 
 This release makes `mtwnClipPlayer_Sweep` on an idle player cross what lies at the time it reaches, as its header promised and as `mtwnClipPlayer_Finish` already did, where it jumped instead ([#363](https://github.com/Rawframe-Project/maul-tween/pull/363)). Clip players that share no samples update about 7% faster again in a context that makes event records, with every result the same bits and no more memory ([#361](https://github.com/Rawframe-Project/maul-tween/pull/361)). The API and the ABI are unchanged.
