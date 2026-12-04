@@ -468,6 +468,9 @@ static void Context(Out* out)
     PUT(out, r);
     r = mtwnClip_AddMark(context, clip, MTWN_ROOT_NODE, at, 5, &mark);
     PUT(out, r);
+    mtwnNode span = {0};
+    r = mtwnClip_AddSpan(context, clip, MTWN_ROOT_NODE, at, 0.25, 6, &span);
+    PUT(out, r);
     r = mtwnClip_Seal(context, clip);
     PUT(out, r);
     mtwnClipTrack read;

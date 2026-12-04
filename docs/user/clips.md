@@ -1,6 +1,6 @@
 # Clips and timelines
 
-A clip is an animation written ahead of time: tracks of keyframes on nested timelines, with labels to seek to and marks to be told of. It is built once, sealed, and then played by any number of [players](players.md), each on its own targets.
+A clip is an animation written ahead of time: tracks of keyframes on nested timelines, with labels to seek to and marks and spans to be told of. It is built once, sealed, and then played by any number of [players](players.md), each on its own targets.
 
 ## Contents
 
@@ -54,7 +54,7 @@ Each child is placed when it is added, as GSAP's position parameter places it, w
 | `mtwn_positionAfterPrevious` | At the previous child's end, plus the offset. |
 | `mtwn_positionAtLabel` | At a label of the same parent, plus the offset. |
 
-The previous child is the last track or timeline added to the parent; labels and marks are not children for this, and do not lengthen their parent. A position that resolves to no finite start, such as after the end of an endless timeline, is refused.
+The previous child is the last track or timeline added to the parent; labels, marks and spans are not children for this, and do not lengthen their parent. A position that resolves to no finite start, such as after the end of an endless timeline, is refused.
 
 Porting from GSAP: a clip places each child where GSAP 3.15.0's timeline does once a port translates these (`test/test_rival_position.c` checks scripts of children, labels and callbacks against GSAP's own start times):
 
@@ -74,7 +74,7 @@ Every track and timeline has a Web Animations timing (`mtwnTiming`): delay and e
 
 Porting a GSAP tween's timing: `repeat: r` is `r + 1` iterations (`-1` is endless), `yoyo` is `mtwn_directionAlternate`, `yoyoEase: true` is `mtwn_alternateRepeatsShape` (without it, the default `mtwn_alternateRunsBack`), `repeatDelay` is the repeat delay, `timeScale` is the playback rate, and `mtwn_fillBoth` holds the ends as GSAP renders a tween before and after it; power(n) is `mtwnMakePowerEasing` of exponent `n + 1`. Ported so, a tween's eased progress is GSAP 3.15.0's to the bit (`test/test_rival_timing.c` checks tweens of every combination against GSAP run under Node), with one difference: at an iteration's start GSAP still shows the end of the iteration before, and `iteration()` names it, where Web Animations, and so this library, shows the start of the next. With `yoyo` the two are the same value; without it GSAP shows 1 there and the library 0.
 
-`mtwnClip_AddTimeline` nests a group with timing of its own. By default its duration is its latest child's end, kept as children arrive (endless after an endless child); with `autoDuration` off its timing's duration clips them. Timelines nest at most `MTWN_MAX_CLIP_DEPTH` (32) below the root. `mtwnClip_AddLabel` names a time to seek to, and `mtwnClip_AddMark` an instant that gives an event each time playback crosses it.
+`mtwnClip_AddTimeline` nests a group with timing of its own. By default its duration is its latest child's end, kept as children arrive (endless after an endless child); with `autoDuration` off its timing's duration clips them. Timelines nest at most `MTWN_MAX_CLIP_DEPTH` (32) below the root. `mtwnClip_AddLabel` names a time to seek to, and `mtwnClip_AddMark` an instant that gives an event each time playback crosses it. `mtwnClip_AddSpan` places an interval of a duration that gives a start and an end event, with its key, each time playback crosses its start and its end, either way, as an animation notify state does: a weapon's damage window, a footstep that lasts. Its records are counted as a track's are, exact however far playback moved, and it lasts one pass of its duration, giving no iteration records.
 
 Tracks compose where one helper would elsewhere. DOTween's DOJump is a clip of three tracks: x straight across, y along the line to its end height, and the hops, added over that line, repeating up and down:
 
