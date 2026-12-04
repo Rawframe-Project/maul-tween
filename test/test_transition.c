@@ -1615,16 +1615,19 @@ static void TestReversal(void)
     uint64_t sprung = s_second / 4 + 218750000u;
     CHECK(ValueAt(context, x, s_second / 4) == 0.4375f && ValueAt(context, x, sprung) == 0.109375f,
           "back over the share of the way gone");
-    // A spring does not shorten, nor shorten the eased one after it.
+    // A spring does not shorten, nor shorten the eased one after it: one
+    // sent far, still running when the easing replaces it.
     mtwnTransitionDef spring = mtwnDefaultTransitionDef();
     spring.target = x;
     spring.kind = mtwn_transitionSpring;
+    spring.value.x = 10.0f;
     spring.reverses = true;
     mtwnPlayerId springing;
     CHECK(mtwnStartTransition(context, &spring, &springing) == mtwn_success, "a spring");
     CHECK(mtwnContext_Update(context, sprung, NULL, 0, NULL) == mtwn_success &&
               mtwnContext_Update(context, sprung + s_second / 4, NULL, 0, NULL) == mtwn_success,
           "springing");
+    CHECK(mtwnPlayer_IsValid(context, springing), "the spring still running");
     mtwnPlayerId after = Toward(context, x, 0.0f, 1.0, &quadOut, true);
     CHECK(Lasts(context, x, after, sprung + s_second / 4, s_second, s_zero),
           "an easing after a spring takes its whole duration");
