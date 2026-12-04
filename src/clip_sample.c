@@ -381,8 +381,9 @@ static MTWN_NOINLINE mtwnVec4 Held(const mtwnTrack* track)
 
 // Its share of its weight at a progress: over its first segment, the
 // segment's eased progress as a path eases it, kept from 0 to 1 (an
-// easing that overshoots holds the ends, a host easing's NaN is 0); 1
-// after. hostNan as mtwnSampleEasingNoted's.
+// easing that overshoots holds the ends; a host easing's NaN is taken as
+// the progress, as everywhere); 1 after. hostNan as
+// mtwnSampleEasingNoted's.
 static MTWN_NOINLINE double Fade(const mtwnClipNode* node, double progress, bool* hostNan)
 {
     const mtwnKeyframe* k = node->track.path.keyframes;

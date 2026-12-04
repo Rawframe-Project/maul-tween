@@ -187,6 +187,85 @@ static void TestColor(void)
     mtwnDestroyContext(w.context);
 }
 
+// Two keyframes of a kind over a second, the first's value unused: the
+// whole track is its fade, the second keyframe's value held.
+static mtwnClipId TwoKeys(World* w, mtwnValueKind kind, mtwnVec4 to, mtwnEasing easing)
+{
+    mtwnKeyframe keys[2];
+    memset(keys, 0, sizeof keys);
+    // Unused, but a rotation's must be one.
+    keys[0].value.w = kind == mtwn_valueRotation ? 1.0f : 0.0f;
+    keys[0].easing = easing;
+    keys[1].offset = 1.0;
+    keys[1].value = to;
+    keys[1].easing = mtwnMakeLinearEasing();
+    return MakeClip(w->context, keys, 2, kind, true);
+}
+
+// An integer fades as a number composed unrounded, its value rounded and
+// its velocity the unrounded fade's; a discrete value steps at half its
+// fade, at rest throughout; a rotation slerps from the one under it.
+static void TestKinds(void)
+{
+    World w = MakeWorld(mtwn_valueInteger, (mtwnVec4){10.0f, 0.0f, 0.0f, 0.0f});
+    (void)Play(&w, TwoKeys(&w, mtwn_valueInteger, (mtwnVec4){100.0f, 0.0f, 0.0f, 0.0f},
+                           mtwnMakeLinearEasing()));
+    CHECK(At(&w, 0).value.x == 10.0f, "an integer from the value under it");
+    mtwnTargetState integer = At(&w, 250);
+    CHECK(integer.value.x == 33.0f, "a quarter of the way, 10 + 90 / 4 rounded");
+    CHECK(fabs((double)integer.velocity.x - 90.0) <= 1e-3 * 90.0,
+          "its velocity the unrounded fade's, 90 a second");
+    mtwnDestroyContext(w.context);
+
+    w = MakeWorld(mtwn_valueDiscrete, (mtwnVec4){1.0f, 0.0f, 0.0f, 0.0f});
+    (void)Play(&w, TwoKeys(&w, mtwn_valueDiscrete, (mtwnVec4){2.0f, 0.0f, 0.0f, 0.0f},
+                           mtwnMakeLinearEasing()));
+    CHECK(At(&w, 0).value.x == 1.0f, "a discrete value from the one under it");
+    mtwnTargetState before = At(&w, 400);
+    mtwnTargetState after = At(&w, 600);
+    CHECK(before.value.x == 1.0f && after.value.x == 2.0f, "a discrete value steps at half");
+    CHECK(before.velocity.x == 0.0f && after.velocity.x == 0.0f, "at rest either side");
+    mtwnDestroyContext(w.context);
+
+    w = MakeWorld(mtwn_valueRotation, (mtwnVec4){0.0f, 0.0f, 0.0f, 1.0f});
+    float half = (float)sqrt(0.5);
+    (void)Play(&w, TwoKeys(&w, mtwn_valueRotation, (mtwnVec4){0.0f, 0.0f, half, half},
+                           mtwnMakeLinearEasing()));
+    (void)At(&w, 0);
+    mtwnTargetState turn = At(&w, 500);
+    // sin and cos of an eighth of a turn about z, half of a quarter.
+    double z = 0.38268343236508977;
+    double c = 0.92387953251128674;
+    CHECK(fabs((double)turn.value.z - z) <= 1e-6 && fabs((double)turn.value.w - c) <= 1e-6 &&
+              turn.value.x == 0.0f && turn.value.y == 0.0f,
+          "half way, half of a quarter turn about z from the rotation under it");
+    mtwnDestroyContext(w.context);
+}
+
+// A host easing that breaks its contract over the fade: NaN.
+static double Broken(void* context, double progress)
+{
+    (void)context;
+    (void)progress;
+    return (double)NAN;
+}
+
+// A fade whose easing gives a host function's NaN takes the progress in
+// its place, as every easing's NaN is taken, and each sample that met the
+// NaN counts one misuse.
+static void TestHostNan(void)
+{
+    World w = MakeWorld(mtwn_valueScalar, (mtwnVec4){10.0f, 0.0f, 0.0f, 0.0f});
+    mtwnEasing broken;
+    CHECK(mtwnMakeHostEasing(mtwn_easeIn, Broken, NULL, &broken) == mtwn_success, "a host easing");
+    (void)Play(&w, TwoKeys(&w, mtwn_valueScalar, (mtwnVec4){100.0f, 0.0f, 0.0f, 0.0f}, broken));
+    (void)At(&w, 0);
+    uint64_t misuse = mtwnContext_GetMisuse(w.context);
+    CHECK(At(&w, 500).value.x == 55.0f, "half faded, the NaN taken as the progress");
+    CHECK(mtwnContext_GetMisuse(w.context) == misuse + 1, "the sample that met it counted");
+    mtwnDestroyContext(w.context);
+}
+
 static void TestReadBackAndRefused(void)
 {
     World w = MakeWorld(mtwn_valueScalar, (mtwnVec4){0});
@@ -241,6 +320,8 @@ int main(void)
     TestEasedAndUnflagged();
     TestFadesFromAnotherPlayer();
     TestColor();
+    TestKinds();
+    TestHostNan();
     TestReadBackAndRefused();
     return s_failures == 0 ? 0 : 1;
 }
