@@ -386,8 +386,14 @@ static void AddNode(Bytes* in, Run* run, mtwnContext* context, mtwnClipId clip, 
         break;
     }
     case 1:
-        r = mtwnClip_AddMark(context, clip, parent, at, Below(in, 4), &node);
+    {
+        // Key 3 makes a span lasting the position's offset, from no byte of
+        // its own, so the inputs found before read as they did.
+        uint32_t key = Below(in, 4);
+        r = key == 3 ? mtwnClip_AddSpan(context, clip, parent, at, at.offset, key, &node)
+                     : mtwnClip_AddMark(context, clip, parent, at, key, &node);
         break;
+    }
     case 2:
         r = mtwnClip_AddLabel(context, clip, parent, at, Below(in, 4), &node);
         break;
