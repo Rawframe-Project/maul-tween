@@ -609,12 +609,20 @@ static MTWN_NOINLINE mtwnResult AddTimelineWorker(mtwnClipSlot* clip,
     return mtwn_success;
 }
 
+// A label, a mark or, lasting seconds, a span.
 static MTWN_NOINLINE mtwnResult AddInstantWorker(mtwnClipSlot* clip, mtwnNodeKind kind,
                                                  mtwnNode parent, mtwnPosition position,
-                                                 uint32_t key, mtwnNode* nodeOut)
+                                                 double seconds, uint32_t key, mtwnNode* nodeOut)
 {
     if (!mtwnClipIsTimeline(clip, parent) || !IsPosition(clip, parent, position) ||
         (kind == mtwn_nodeLabel && mtwnClipLabelIn(clip, parent, key) != 0))
+    {
+        return mtwn_errorInvalid;
+    }
+    double start = StartOf(clip, parent, position);
+    // A span's end a finite time: a duration above 0 that does not carry
+    // its start past the doubles.
+    if (kind == mtwn_nodeSpan && !(seconds > 0.0 && isfinite(start + seconds)))
     {
         return mtwn_errorInvalid;
     }
@@ -623,11 +631,19 @@ static MTWN_NOINLINE mtwnResult AddInstantWorker(mtwnClipSlot* clip, mtwnNodeKin
         return mtwn_errorCapacity;
     }
     mtwnClipNode node = {0};
-    node.start = StartOf(clip, parent, position);
+    node.start = start;
     node.end = node.start;
     node.parent = parent;
     node.key = key;
     node.kind = kind;
+    if (kind == mtwn_nodeSpan)
+    {
+        // One iteration of its duration, filled neither way: its events
+        // are a track's of that timing.
+        node.timing = mtwnDefaultTiming();
+        node.timing.duration = seconds;
+        node.end = start + seconds;
+    }
     *nodeOut = Attach(clip, &node);
     return mtwn_success;
 }
@@ -762,7 +778,7 @@ mtwnResult mtwnClip_AddTimeline(mtwnContext* context, mtwnClipId clip,
 }
 
 static mtwnResult AddInstant(mtwnContext* context, mtwnClipId clip, mtwnNodeKind kind,
-                             mtwnNode parent, mtwnPosition position, uint32_t key,
+                             mtwnNode parent, mtwnPosition position, double seconds, uint32_t key,
                              mtwnNode* nodeOut)
 {
     if (context == NULL)
@@ -776,14 +792,14 @@ static mtwnResult AddInstant(mtwnContext* context, mtwnClipId clip, mtwnNodeKind
     {
         return result;
     }
-    result = AddInstantWorker(slot, kind, parent, position, key, nodeOut);
+    result = AddInstantWorker(slot, kind, parent, position, seconds, key, nodeOut);
     return Counted(context, result);
 }
 
 static mtwnResult RunClipAddLabel(mtwnContext* context, mtwnClipId clip, mtwnNode parent,
                                   mtwnPosition position, uint32_t key, mtwnNode* nodeOut)
 {
-    return AddInstant(context, clip, mtwn_nodeLabel, parent, position, key, nodeOut);
+    return AddInstant(context, clip, mtwn_nodeLabel, parent, position, 0.0, key, nodeOut);
 }
 
 static MTWN_NOINLINE mtwnResult mtwnClip_AddLabelWork(mtwnContext* context, mtwnClipId clip,
@@ -816,7 +832,7 @@ mtwnResult mtwnClip_AddLabel(mtwnContext* context, mtwnClipId clip, mtwnNode par
 static mtwnResult RunClipAddMark(mtwnContext* context, mtwnClipId clip, mtwnNode parent,
                                  mtwnPosition position, uint32_t key, mtwnNode* nodeOut)
 {
-    return AddInstant(context, clip, mtwn_nodeMark, parent, position, key, nodeOut);
+    return AddInstant(context, clip, mtwn_nodeMark, parent, position, 0.0, key, nodeOut);
 }
 
 static MTWN_NOINLINE mtwnResult mtwnClip_AddMarkWork(mtwnContext* context, mtwnClipId clip,
@@ -842,6 +858,36 @@ mtwnResult mtwnClip_AddMark(mtwnContext* context, mtwnClipId clip, mtwnNode pare
 {
     uint64_t env = mtwnFloatEnvEnter();
     mtwnResult result = mtwnClip_AddMarkWork(context, clip, parent, position, key, nodeOut);
+    mtwnFloatEnvLeave(env);
+    return result;
+}
+
+static MTWN_NOINLINE mtwnResult mtwnClip_AddSpanWork(mtwnContext* context, mtwnClipId clip,
+                                                     mtwnNode parent, mtwnPosition position,
+                                                     double seconds, uint32_t key,
+                                                     mtwnNode* nodeOut)
+{
+    // Cleared first, so a busy or missing context's failure clears it too.
+    if (nodeOut != NULL)
+    {
+        *nodeOut = 0;
+    }
+    if (!mtwnEnter(context))
+    {
+        return mtwn_errorBusy;
+    }
+    mtwnResult result =
+        AddInstant(context, clip, mtwn_nodeSpan, parent, position, seconds, key, nodeOut);
+    mtwnLeave(context);
+    return result;
+}
+
+mtwnResult mtwnClip_AddSpan(mtwnContext* context, mtwnClipId clip, mtwnNode parent,
+                            mtwnPosition position, double seconds, uint32_t key, mtwnNode* nodeOut)
+{
+    uint64_t env = mtwnFloatEnvEnter();
+    mtwnResult result =
+        mtwnClip_AddSpanWork(context, clip, parent, position, seconds, key, nodeOut);
     mtwnFloatEnvLeave(env);
     return result;
 }
@@ -885,7 +931,8 @@ static MTWN_NOINLINE void SealWorker(mtwnClipSlot* slot)
         {
             node->timing.duration = node->childrenEnd;
         }
-        if (node->kind == mtwn_nodeTimeline || node->kind == mtwn_nodeTrack)
+        if (node->kind == mtwn_nodeTimeline || node->kind == mtwn_nodeTrack ||
+            node->kind == mtwn_nodeSpan)
         {
             mtwnTimingResult shape;
             mtwnComputeTimingWork(&node->timing, 0.0, false, &shape);

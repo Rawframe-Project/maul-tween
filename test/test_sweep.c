@@ -7,7 +7,7 @@
 // leaving out what its parent certainly did not cross or where no
 // iteration started and taking its first timelines' times at a sweep's
 // start from the sweep before, and hold the same records, bit for bit. The clips
-// nest timelines and tracks with delays, iteration starts, directions and
+// nest timelines, tracks, a mark and a span with delays, iteration starts, directions and
 // rates and repeat delays on times of 1/64 s; frames of 1/64 s start on
 // their boundaries, irregular ones do not; players run forwards, and
 // backwards from 2.5 s into what they held after their end, some turning
@@ -182,6 +182,13 @@ static mtwnContext* MakeClip(uint64_t seed, double rate, bool countEvery, mtwnPl
         mtwnNode mark = 0;
         CHECK(mtwnClip_AddMark(context, clip, markParent, markAt, 7, &mark) == mtwn_success,
               "a mark");
+        mtwnNode spanParent = nodes[Pick(timelines)];
+        mtwnPosition spanAt = At(Sixtyfourths());
+        double spanFor = (double)(1 + Pick(32)) / 64.0;
+        mtwnNode span = 0;
+        CHECK(mtwnClip_AddSpan(context, clip, spanParent, spanAt, spanFor, 8, &span) ==
+                  mtwn_success,
+              "a span");
     }
     CHECK(mtwnClip_Seal(context, clip) == mtwn_success, "sealed");
     mtwnTargetId target;

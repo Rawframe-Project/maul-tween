@@ -489,6 +489,89 @@ static void TestIdleSweep(void)
     CHECK(mark && !seek, "the mark at the time reached, and no seek record");
 }
 
+// A span gives a start and an end record with its key as playback
+// crosses its start and end, each way; it neither lengthens its parent
+// nor becomes the previous child a position counts from; and a duration
+// that is not above 0, or not finite, is refused.
+static void TestSpans(void)
+{
+    World w = MakeWorld(16);
+    mtwnNode track = AddTrack(&w, 0.0, 2.0, 1.0);
+    mtwnNode span = 0;
+    CHECK(mtwnClip_AddSpan(w.context, w.clip, MTWN_ROOT_NODE, At(0.5), 0.5, 9, &span) ==
+              mtwn_success,
+          "a span from 0.5 to 1");
+    mtwnNode late = 0;
+    CHECK(mtwnClip_AddSpan(w.context, w.clip, MTWN_ROOT_NODE, At(1.75), 1.0, 10, &late) ==
+              mtwn_success,
+          "one past the clip's end");
+    mtwnClipTrackDef def = mtwnDefaultClipTrackDef();
+    mtwnKeyframe keys[2];
+    memset(keys, 0, sizeof keys);
+    keys[1].offset = 1.0;
+    keys[0].easing = keys[1].easing = mtwnMakeLinearEasing();
+    def.keyframes = keys;
+    def.keyframeCount = 2;
+    def.timing.duration = 0.25;
+    def.position.kind = mtwn_positionAfterPrevious;
+    mtwnNode after = 0;
+    CHECK(mtwnClip_AddTrack(w.context, w.clip, &def, &after) == mtwn_success, "a track after");
+    uint64_t misuse = mtwnContext_GetMisuse(w.context);
+    mtwnNode refused = 0;
+    CHECK(mtwnClip_AddSpan(w.context, w.clip, MTWN_ROOT_NODE, At(0.5), 0.0, 1, &refused) ==
+                  mtwn_errorInvalid &&
+              mtwnClip_AddSpan(w.context, w.clip, MTWN_ROOT_NODE, At(0.5), -1.0, 1, &refused) ==
+                  mtwn_errorInvalid &&
+              mtwnClip_AddSpan(w.context, w.clip, MTWN_ROOT_NODE, At(0.5), (double)NAN, 1,
+                               &refused) == mtwn_errorInvalid &&
+              mtwnClip_AddSpan(w.context, w.clip, MTWN_ROOT_NODE, At(0.5), HUGE_VAL, 1, &refused) ==
+                  mtwn_errorInvalid &&
+              refused == 0 && mtwnContext_GetMisuse(w.context) == misuse + 4,
+          "no span of no time, of a negative, NaN or infinite time");
+    CHECK(mtwnClip_Seal(w.context, w.clip) == mtwn_success, "sealed");
+    double duration = 0.0;
+    CHECK(mtwnClip_GetDuration(w.context, w.clip, &duration) == mtwn_success && duration == 2.25,
+          "the spans lengthen nothing: the track after follows the first track");
+    mtwnClipTrack read;
+    CHECK(mtwnClip_GetTrack(w.context, w.clip, after, &read) == mtwn_success && read.start == 2.0,
+          "the track after counts from the track before the spans");
+    mtwnClipNodeInfo info;
+    CHECK(mtwnClip_GetNode(w.context, w.clip, span, &info) == mtwn_success &&
+              info.kind == mtwn_nodeSpan && info.start == 0.5 && info.end == 1.0 && info.key == 9 &&
+              info.timing.duration == 0.5,
+          "read back: its kind, start, end, key and duration");
+    (void)track;
+    mtwnPlayerId p = Play(&w, true, 1.0);
+    mtwnEvent e[16];
+    Update(&w, 0.0);
+    (void)Read(&w, e, 16);
+    Update(&w, 0.75);
+    uint32_t n = Read(&w, e, 16);
+    bool started = false;
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        started = started || (Is(&e[i], mtwn_eventStart, span, 0.5, false) && e[i].key == 9);
+    }
+    CHECK(started, "its start with its key, at the time it was crossed");
+    Update(&w, 1.25);
+    n = Read(&w, e, 16);
+    bool ended = false;
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        ended = ended || (Is(&e[i], mtwn_eventEnd, span, 1.0, false) && e[i].key == 9);
+    }
+    CHECK(ended, "its end with its key");
+    CHECK(mtwnClipPlayer_Sweep(w.context, p, 0.25) == mtwn_success, "swept back before it");
+    n = Read(&w, e, 16);
+    uint32_t back = 0;
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        back += e[i].node == span && e[i].key == 9 && e[i].backwards ? 1u : 0u;
+    }
+    CHECK(back == 2, "back across it: entered from after it, then left before it");
+    mtwnDestroyContext(w.context);
+}
+
 static void TestRewindAndRates(void)
 {
     World w = MakeWorld(16);
@@ -2442,6 +2525,7 @@ int main(void)
     TestIterationNamedBetweenDoubles();
     TestIterationLeftAtTheExactCrossing();
     TestSeeks();
+    TestSpans();
     TestIdleSweep();
     TestRewindAndRates();
     TestRateZeroFirst();
