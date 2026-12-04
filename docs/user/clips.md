@@ -119,6 +119,8 @@ Tracks added with `held` as their parent move in steps; the clip's others stay s
 
 A track with `incremental` set moves on each iteration by its last keyframe minus its first, so a repeated step climbs and a repeated spin turns on.
 
+A track with `fromUnderlying` set starts from whatever its target shows when it plays, as Web Animations' implicit first keyframe and an editor's capture blend do: over its first segment it holds its second keyframe's value and fades in over what lies under it (the target's base, or what players made before it wrote this update), its weight scaled by the first keyframe's easing of the segment's progress, kept from 0 to 1. So a clip can ease a UI element or a light from wherever it was into its first pose without knowing where that was. The first keyframe's value is unused. Its first segment must be linear and the second neither Catmull-Rom nor monotone, which would read the first keyframe, and the track neither constant speed nor incremental. Its velocity takes in the moving weight: the change over a millisecond from the composition a moment ago, the value under it and the track's each that far back along their velocities.
+
 ## Staggers
 
 A stagger spreads offsets over items by their distance from an origin: the first or last item, the center, the nearest edge, an item, a point of the grid, or an order from a seed.

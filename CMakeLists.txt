@@ -165,6 +165,7 @@ if(MAUL_TWEEN_BUILD_TESTS)
     maul_add_dense(path_length dense)
     maul_add_test(track)
     maul_add_test(clip)
+    maul_add_test(clip_fade)
     maul_add_test(player)
     # player_many: test_player with 2^20 bindings, which made pair by pair
     # took 194 s at -O2, against about 1.4 s linear; its TIMEOUT fails a

@@ -149,6 +149,15 @@ extern "C"
         // Numbers, vectors, angles, integers and rotations; not endless
         // iterations of no duration, which pass at once.
         bool incremental;
+        // Whether it starts from what lies under it in its target, as Web
+        // Animations' implicit first keyframe and a capture blend do: over
+        // its first segment it holds its second keyframe's value and fades
+        // in from the underlying value, its binding's weight scaled by the
+        // first keyframe's easing of the segment's progress, kept from 0 to
+        // 1; its first keyframe's value is unused. Its first segment
+        // linear, the second neither Catmull-Rom nor monotone (they read
+        // the first keyframe), and neither constant speed nor incremental.
+        bool fromUnderlying;
     } mtwnClipTrackDef;
 
 // The cookie mtwnDefaultClipTrackDef sets and mtwnClip_AddTrack checks.
@@ -248,6 +257,8 @@ extern "C"
         double start;
         mtwnNode parent;
         uint32_t slot;
+        // Whether it starts from what lies under it (mtwnClipTrackDef).
+        bool fromUnderlying;
     } mtwnClipTrack;
 
     /// Gives the clip storage a clip of a def takes, so a host can grow its

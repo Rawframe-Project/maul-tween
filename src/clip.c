@@ -469,6 +469,25 @@ static mtwnResult CopyPoints(mtwnClipSlot* clip, mtwnEasing* timing, mtwnKeyfram
     return mtwn_success;
 }
 
+// Whether a track's start from what lies under it is one it can take: a
+// linear first segment, a second that reads no keyframe before it, and
+// neither constant speed nor incremental. The keyframes' own checks come
+// after, where the track is made.
+MTWN_NODISCARD static bool FromUnderlying(const mtwnClipTrackDef* def)
+{
+    if (!def->fromUnderlying)
+    {
+        return true;
+    }
+    if (def->keyframes == NULL || def->keyframeCount < 2 || def->constantSpeed ||
+        def->incremental || def->keyframes[0].kind != mtwn_segmentLinear)
+    {
+        return false;
+    }
+    mtwnSegmentKind second = def->keyframeCount > 2 ? def->keyframes[1].kind : mtwn_segmentLinear;
+    return second != mtwn_segmentCatmullRom && second != mtwn_segmentMonotone;
+}
+
 // What the def asks of the clip, before anything in the clip changes.
 static mtwnResult CheckTrack(const mtwnClipSlot* clip, const mtwnClipTrackDef* def)
 {
@@ -485,7 +504,7 @@ static mtwnResult CheckTrack(const mtwnClipSlot* clip, const mtwnClipTrackDef* d
         !def->incremental || (def->track.kind != mtwn_valueColor &&
                               def->track.kind != mtwn_valueDiscrete && !endlessAtOnce);
     if (!mtwnClipIsTimeline(clip, def->parent) || !IsPosition(clip, def->parent, def->position) ||
-        !slot || !incremental || def->keyframes == NULL ||
+        !slot || !incremental || def->keyframes == NULL || !FromUnderlying(def) ||
         mtwnValidateTimingWork(&def->timing) != mtwn_success)
     {
         return mtwn_errorInvalid;
@@ -530,6 +549,7 @@ static MTWN_NOINLINE mtwnResult AddTrackWorker(mtwnClipSlot* clip, const mtwnCli
     node.slot = def->slot;
     node.kind = mtwn_nodeTrack;
     node.incremental = def->incremental;
+    node.fromUnderlying = def->fromUnderlying;
     if (def->incremental && def->track.kind == mtwn_valueRotation)
     {
         node.step = Turn(keyframes[0].value, keyframes[def->keyframeCount - 1].value);

@@ -422,6 +422,9 @@ static void AddNode(Bytes* in, Run* run, mtwnContext* context, mtwnClipId clip, 
         def.timing = RandomTiming(in);
         def.incremental = Below(in, 4) == 0;
         def.constantSpeed = Below(in, 4) == 0;
+        // From the slot rather than a byte of its own, so the inputs found
+        // before it read as they did.
+        def.fromUnderlying = def.slot == 3;
         r = mtwnClip_AddTrack(context, clip, &def, &node);
         Scribble(s_timingPoints);
         break;

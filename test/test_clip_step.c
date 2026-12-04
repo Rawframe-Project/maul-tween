@@ -77,9 +77,9 @@ static double Hole(void* context, double progress)
 static bool s_hostNan;
 
 // The bench's clip, four numbers in a timeline repeating every second,
-// with marks in it and a nested timeline of a vector and a color, so the
-// players make records; scale sets the keyframes' values, markShift
-// moves the marks.
+// the last fading in from what lies under it, with marks in it and a
+// nested timeline of a vector and a color, so the players make records;
+// scale sets the keyframes' values, markShift moves the marks.
 static mtwnClipId MakeClip(mtwnContext* context, float scale, double markShift)
 {
     mtwnClipDef def = mtwnDefaultClipDef();
@@ -116,6 +116,8 @@ static mtwnClipId MakeClip(mtwnContext* context, float scale, double markShift)
         track.keyframes = keys;
         track.keyframeCount = 3;
         track.timing.duration = 1.0;
+        // The last fades in from its target's value, its weight moving.
+        track.fromUnderlying = t == 3;
         if (s_hostNan && t == 0)
         {
             CHECK(mtwnMakeHostEasing(mtwn_easeIn, Hole, NULL, &track.timing.easing) == mtwn_success,

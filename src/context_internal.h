@@ -253,6 +253,9 @@ typedef struct mtwnClipNode
     // For a track: the node before it is a track of the same parent,
     // start and timing, so its timing results are that track's.
     bool sharesTiming;
+    // For a track: it fades in from what lies under it over its first
+    // segment (mtwnClipTrackDef).
+    bool fromUnderlying;
     // From its timing as finished, for the sweep's shortcuts
     // (src/crossing.h): whether its iterations start after its first,
     // whether the count has positions in them, and whether the timing
@@ -672,6 +675,9 @@ typedef struct mtwnTrackOut
     // Staged: how many changed targets its group had staged before it, so
     // the serial pass keeps their order with the results'.
     uint32_t changesBefore;
+    // A fading track's weight a moment ago, which its velocity takes in;
+    // NaN for a weight that did not move.
+    double weightBefore;
 } mtwnTrackOut;
 
 // A clip track's result as the last player of its clip in a work made it,
