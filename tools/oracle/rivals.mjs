@@ -2,18 +2,20 @@
 // Copyright (c) 2026 Sirac Ozmen
 //
 // The rivals as an oracle: GSAP, tween.js, Motion's springs and inertia,
-// three.js's Catmull-Rom curves and d3-shape's monotone curves run under
-// Node, and CSS Color 4's conversions.js, each fetched by its pinned
-// version and checked against its pinned hash before it runs, never kept
-// in the repository. What they compute for curves, springs, inertia,
-// splines, monotone curves, colors, staggers, timeline positions and tween
-// timing Maul Tween shares is written, exactly, to
-// test/generated/rival_easing.h, rival_spring.h, rival_inertia.h,
-// rival_spline.h, rival_monotone.h, rival_color.h, rival_stagger.h,
-// rival_position.h and rival_timing.h, which test/test_rival_easing.c,
-// test_rival_spring.c, test_rival_inertia.c, test_rival_spline.c,
-// test_rival_monotone.c, test_rival_color.c, test_rival_stagger.c,
-// test_rival_position.c and test_rival_timing.c check. Run by hand, not on every commit, and only through
+// three.js's Catmull-Rom curves, d3-shape's monotone curves and
+// d3-interpolate's zoom run under Node, and CSS Color 4's conversions.js,
+// each fetched by its pinned version and checked against its pinned hash
+// before it runs, never kept in the repository. What they compute for
+// curves, springs, inertia, splines, monotone curves, zooms, colors,
+// staggers, timeline positions and tween timing Maul Tween shares is
+// written, exactly, to test/generated/rival_easing.h, rival_spring.h,
+// rival_inertia.h, rival_spline.h, rival_monotone.h, rival_zoom.h,
+// rival_color.h, rival_stagger.h, rival_position.h and rival_timing.h,
+// which test/test_rival_easing.c, test_rival_spring.c,
+// test_rival_inertia.c, test_rival_spline.c, test_rival_monotone.c,
+// test_rival_zoom.c, test_rival_color.c, test_rival_stagger.c,
+// test_rival_position.c and test_rival_timing.c check. Run by hand, not
+// on every commit, and only through
 // tools/oracle/run-in-container.sh:
 //
 //     tools/oracle/run-in-container.sh fetch
@@ -99,6 +101,23 @@ const packages = {
     name: "d3-shape",
     main: "dist/d3-shape.js",
     needs: ["d3Path"],
+  },
+  d3Color: {
+    spec: "d3-color@3.1.0",
+    file: "d3-color-3.1.0.tgz",
+    integrity:
+      "sha512-zg/chbXyeBtMQ1LbD/WSoW2DpC3I0mpmPdW+ynRTj/x2DAWYrIY7qeZIHidozwV24m4iavr15lNwIwLxRmOxhA==",
+    name: "d3-color",
+    main: "dist/d3-color.js",
+  },
+  d3Interpolate: {
+    spec: "d3-interpolate@3.0.1",
+    file: "d3-interpolate-3.0.1.tgz",
+    integrity:
+      "sha512-3bYs1rOD33uo8aqJfKP3JWPAibgw8Zm2+L9vBKEHJ2Rg+viTR7o5Mmv5mZcieN+FRYaAOWX5SJATX6k1PWz72g==",
+    name: "d3-interpolate",
+    main: "dist/d3-interpolate.js",
+    needs: ["d3Color"],
   },
   three: {
     spec: "three@0.187.0",
@@ -438,6 +457,31 @@ for (const points of [
     }
   }
   monotones.push({ points, controls });
+}
+
+// d3-interpolate's interpolateZoom, van Wijk and Nuij's path, between two
+// views (center x, y and width) at a rho: its view at 21 even progresses
+// and its duration in ms, S rho / sqrt(2) seconds. d3-color's build
+// first, which d3-interpolate's extends, as for d3-shape.
+load("d3Color");
+load("d3Interpolate");
+const zooms = [];
+for (const [from, to, rho] of [
+  [[0, 0, 1], [10, 0, 1], Math.SQRT2],
+  [[0, 0, 1], [10, 5, 0.25], Math.SQRT2],
+  [[3, -2, 8], [-4, 6, 2], 1.42],
+  [[0, 0, 1], [0, 0, 16], Math.SQRT2],
+  [[0, 0, 16], [0, 0, 1], Math.SQRT2],
+  [[1, 1, 2], [1.5, 0.5, 3], 0.5],
+  [[0, 0, 100], [1000, 1000, 1], 2],
+  [[-50, 20, 0.5], [60, -30, 40], Math.SQRT2],
+]) {
+  const zoom = globalThis.d3.interpolateZoom.rho(rho)(from, to);
+  const views = [];
+  for (let i = 0; i <= 20; ++i) {
+    views.push(zoom(i / 20));
+  }
+  zooms.push({ from, to, rho, duration: zoom.duration, views });
 }
 
 // A bound or a value as a C literal: infinity as HUGE_VAL.
@@ -896,6 +940,22 @@ const outputs = {
       "};",
     ],
   ),
+  "rival_zoom.h": header(
+    "MTWN_RIVAL_ZOOM_H",
+    [
+      "d3-interpolate 3.0.1's interpolateZoom, run under Node: each zoom's",
+      "views from and to (center x, y, width), rho and duration in ms, then",
+      "its view at 21 even progresses.",
+    ],
+    [
+      "static const RivalZoom s_rivalZooms[] = {",
+      ...zooms.map(
+        (z) =>
+          `    {{${z.from.map(hex).join(", ")}}, {${z.to.map(hex).join(", ")}}, ${hex(z.rho)}, ${hex(z.duration)}, {${z.views.map((v) => `{${v.map(hex).join(", ")}}`).join(", ")}}},`,
+      ),
+      "};",
+    ],
+  ),
   "rival_color.h": header(
     "MTWN_RIVAL_COLOR_H",
     [
@@ -934,6 +994,6 @@ if (stale > 0) {
 }
 if (checking) {
   console.log(
-    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens, ${inertias.length} inertias, ${splines.length} splines, ${monotones.length} monotones`,
+    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens, ${inertias.length} inertias, ${splines.length} splines, ${monotones.length} monotones, ${zooms.length} zooms`,
   );
 }

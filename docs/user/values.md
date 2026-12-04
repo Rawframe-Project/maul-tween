@@ -67,6 +67,8 @@ mtwnResult mixed = mtwnMixZoom(&flight, 0.5, &view);
 
 `rho` trades zoom against pan: the paper's measured `sqrt(2)` is d3's default, 1.42 Mapbox's. Past its ends the path goes on, its width going to 0 as its center settles on a point.
 
+Ported from d3's `interpolateZoom`, the views agree to d3's rounding (`test/test_rival_zoom.c`), with two differences, both d3's. Its `duration` is `S rho / sqrt(2)` seconds, as `mtwnComputeZoomLength` gives `S`, but for a zoom in with no pan d3's `S` is `log(w1 / w0) / rho`, negative, where the length is its size. And d3 computes the paper's `log(sqrt(b^2 + 1) - b)` as written, which cancels where a view is narrow against the pan (`b` well above 1): from a width of 0.5 to 40 across a pan of 121, its views are some 10,000 ulps of their scale off the exact path, where this library's do not cancel there (`test/test_scale.c` checks them against a 60-digit reference).
+
 ## Checking a mix
 
 `mtwnMixColor`, `mtwnMixRotation`, `mtwnMixScale`, `mtwnMixZoom` and `mtwnComputeZoomLength` give their result through a pointer and return a status. Each refuses a null pointer, a progress that is not finite, and a mix whose fields are outside their ranges, leaving the output as it was. A mix's fields are the library's, but the host holds it and could write anything there, so each call checks the ranges. It does not make the mix again, which would cost as much as the sample. A mix that passes the check gives no undefined behavior and no NaN; it is not promised to equal what a maker would give. A color or rotation is finite, held within the floats as a target holds it; a scale or zoom reaches infinity or 0 only past the doubles' range, as a maker's mix does. A track checks the mix of the segment it samples the same way.
