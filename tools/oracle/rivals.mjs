@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sirac Ozmen
 //
-// The rivals as an oracle: GSAP, tween.js and
-// Motion's springs and inertia run under Node, and CSS Color 4's
+// The rivals as an oracle: GSAP, tween.js, Motion's springs and inertia
+// and three.js's Catmull-Rom curves run under Node, and CSS Color 4's
 // conversions.js, each fetched by its pinned version and checked against
 // its pinned hash before it runs, never kept in the repository. What they
-// compute for curves, springs, inertia, colors, staggers, timeline
-// positions and tween timing Maul Tween shares is written, exactly, to
-// test/generated/rival_easing.h, rival_spring.h, rival_inertia.h,
-// rival_color.h, rival_stagger.h, rival_position.h and rival_timing.h,
-// which test/test_rival_easing.c, test_rival_spring.c,
-// test_rival_inertia.c, test_rival_color.c, test_rival_stagger.c,
-// test_rival_position.c and test_rival_timing.c check. Run by hand, not on every commit, and only through
+// compute for curves, springs, inertia, splines, colors, staggers,
+// timeline positions and tween timing Maul Tween shares is written,
+// exactly, to test/generated/rival_easing.h, rival_spring.h,
+// rival_inertia.h, rival_spline.h, rival_color.h, rival_stagger.h,
+// rival_position.h and rival_timing.h, which test/test_rival_easing.c,
+// test_rival_spring.c, test_rival_inertia.c, test_rival_spline.c,
+// test_rival_color.c, test_rival_stagger.c, test_rival_position.c and
+// test_rival_timing.c check. Run by hand, not on every commit, and only through
 // tools/oracle/run-in-container.sh:
 //
 //     tools/oracle/run-in-container.sh fetch
@@ -80,6 +81,14 @@ const packages = {
     name: "motion-dom",
     main: "dist/cjs/index.js",
     needs: ["motionUtils"],
+  },
+  three: {
+    spec: "three@0.187.0",
+    file: "three-0.187.0.tgz",
+    integrity:
+      "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==",
+    name: "three",
+    main: "build/three.cjs",
   },
 };
 
@@ -351,6 +360,35 @@ for (const [power, timeConstant, stiffness, damping, origin, velocity, min, max,
   inertias.push([power, timeConstant, stiffness, damping, origin, velocity, min, max, page, frame]);
   for (let t = 0; t <= 2000; t += frame) {
     inertiaSamples.push({ index, time: t, value: generator.next(t).value });
+  }
+}
+
+// three.js's CatmullRomCurve3, open, through points evenly spaced in its
+// parameter: centripetal, chordal and uniform (catmullrom, tension 0.5),
+// its end points reflected, sampled by getPoint at 101 even parameters.
+const { Vector3, CatmullRomCurve3 } = load("three");
+const curveTypes = { catmullrom: 0, centripetal: 0.5, chordal: 1 };
+const splines = [];
+for (const points of [
+  [[0, 0, 0], [1, 2, 0], [3, 3, 0], [4, 0, 0]],
+  [[0, 0, 0], [10, 0, 0], [10, 1, 0], [0, 1, 0], [0, 10, 0]],
+  [[-2, 1, 0.5], [0.5, 3, -1], [2, -1, 2], [4, 4, 1], [6, 0, -3], [7, 2, 0]],
+  [[0, 0, 0], [1, 1, 1]],
+  [[0, 0, 0], [100, 0, 0], [100.5, 0.25, 0], [101, 0, 0], [200, 50, 0]],
+]) {
+  for (const [type, alpha] of Object.entries(curveTypes)) {
+    const curve = new CatmullRomCurve3(
+      points.map(([x, y, z]) => new Vector3(x, y, z)),
+      false,
+      type,
+      0.5,
+    );
+    const samples = [];
+    for (let i = 0; i <= steps; ++i) {
+      const p = curve.getPoint(i / steps);
+      samples.push([p.x, p.y, p.z]);
+    }
+    splines.push({ alpha, points, samples });
   }
 }
 
@@ -778,6 +816,22 @@ const outputs = {
       "};",
     ],
   ),
+  "rival_spline.h": header(
+    "MTWN_RIVAL_SPLINE_H",
+    [
+      "three.js 0.187.0's CatmullRomCurve3, run under Node: each curve's",
+      "knot exponent (0 uniform, 0.5 centripetal, 1 chordal), point count",
+      "and points, then its getPoint at 101 even parameters.",
+    ],
+    [
+      "static const RivalSpline s_rivalSplines[] = {",
+      ...splines.map(
+        (c) =>
+          `    {${hex(c.alpha)}, ${c.points.length}, {${c.points.map((p) => `{${p.map(hex).join(", ")}}`).join(", ")}}, {${c.samples.map((p) => `{${p.map(hex).join(", ")}}`).join(", ")}}},`,
+      ),
+      "};",
+    ],
+  ),
   "rival_color.h": header(
     "MTWN_RIVAL_COLOR_H",
     [
@@ -816,6 +870,6 @@ if (stale > 0) {
 }
 if (checking) {
   console.log(
-    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens, ${inertias.length} inertias`,
+    `rivals: current, ${curves.length} curves, ${springs.length} springs, ${colors.length} colors, ${staggers.length} staggers, ${positions.length} scripts, ${tweens.length} tweens, ${inertias.length} inertias, ${splines.length} splines`,
   );
 }
