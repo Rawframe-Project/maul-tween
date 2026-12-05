@@ -7,6 +7,13 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.3.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.1...v1.3.0) (2026-12-05)
+
+
+### Added
+
+* **event:** record a node's end before its next start at one time ([#386](https://github.com/Rawframe-Project/maul-tween/issues/386)) ([150efee](https://github.com/Rawframe-Project/maul-tween/commit/150efee948124d0047bcfb4bc6b23668a891204f))
+
 ## [1.2.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.0...v1.2.1) (2026-12-05)
 
 This release makes clip players do less work in each update, with every result the same bits and every clip taking the clip storage it took in 1.2.0 ([#380](https://github.com/Rawframe-Project/maul-tween/pull/380), [#383](https://github.com/Rawframe-Project/maul-tween/pull/383)). The API and the ABI are unchanged.
