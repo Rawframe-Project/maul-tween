@@ -9,10 +9,20 @@ built against another minor version's headers is refused with
 
 ## [1.3.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.0...v1.3.1) (2026-12-05)
 
+This release fixes the order of a node's start and end records where it is passed over at one time, which 1.3.0 got wrong ([#390](https://github.com/Rawframe-Project/maul-tween/pull/390)). No value, velocity, count or time changes. The API and the ABI are unchanged.
+
+### Changed
+
+- Event records change order for these hosts only, and every other result is the same bits.
+  - **Passed over at one time.** A node that lasts can be entered and left at one time. This happens under a timeline eased by `steps()` whose jump passes over it, and for a node whose start and end are one double apart (a short node far out in time). Such a node now gives its `mtwn_eventStart` record before its `mtwn_eventEnd`, either way. 1.3.0 gave its end first, so a host that keeps what is active from the records saw it active after it was passed. Crossed backwards, 1.2 gave its end first too.
+  - **Wraps and turns** keep 1.3.0's order: where a pass of a looping parent ends and the next begins, or an alternating parent turns, the end still comes first.
+  - **Who sees it.** Hosts whose clips pass over a node that lasts at one time, in either direction. Those that replay or compare frames across versions see these records' order change.
+  - **Cost.** Counted by callgrind against 1.3.0, the bench's 1,000 clip players update with 0.35% more instructions when spread 1 ms apart in a context that makes event records, 0.002% more in step, and the same in a context that makes none. Code that links clips grows by 0.8 kB ([#390](https://github.com/Rawframe-Project/maul-tween/pull/390)).
+- The players guide states the rule: a node's start and end at one time follow from the state it was in just before ([#390](https://github.com/Rawframe-Project/maul-tween/pull/390)).
 
 ### Fixed
 
-* **event:** order a node's start and end at one time by its prior state ([#390](https://github.com/Rawframe-Project/maul-tween/issues/390)) ([9b5e6c2](https://github.com/Rawframe-Project/maul-tween/commit/9b5e6c29a5cb8e1a7a9ee1f4e70484641877a894))
+- A node that lasts but is passed over at one time records its start before its end, as the players guide promises, so the later record is the state it is in ([#390](https://github.com/Rawframe-Project/maul-tween/pull/390), [#389](https://github.com/Rawframe-Project/maul-tween/issues/389)).
 
 ## [1.3.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.1...v1.3.0) (2026-12-05)
 
