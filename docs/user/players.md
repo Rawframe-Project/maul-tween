@@ -94,7 +94,7 @@ for (uint32_t i = 0; i < count; ++i)
 }
 ```
 
-Records are never callbacks: they wait in the context's queue until the host reads them, sorted by host time, then the players' creation order, then the clip's order. A node left and entered at one time, where a pass of its parent ends and the next begins or its parent turns, gives its end first, so of the two the later is the state it is in from that time; one of no duration, entered and left at one time, gives its start first. An update makes at most one record per player, node or mark, kind and direction, with the count of crossings, so a clip that loops a thousand times in one frame costs one record.
+Records are never callbacks: they wait in the context's queue until the host reads them, sorted by host time, then the players' creation order, then the clip's order. A node's start and end at one time follow from the state it was in just before: one that was active, where a pass of its parent ends and the next begins or its parent turns, gives its end first; one that was not, passed over at once (a stepped timeline's jump, a start and end one double apart) or of no duration, gives its start first. So of the two the later is the state it is in from that time. An update makes at most one record per player, node or mark, kind and direction, with the count of crossings, so a clip that loops a thousand times in one frame costs one record.
 
 ## Layers
 

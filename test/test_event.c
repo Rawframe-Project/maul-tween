@@ -687,6 +687,69 @@ static void TestLeftBeforeEntered(void)
     }
 }
 
+// A node that lasts but is passed over at one time is entered first, either
+// way: under a stepped timeline whose time jumps over it, and where its
+// start and end are one double.
+static void TestPassedOverAtOnce(void)
+{
+    for (int far = 0; far < 2; ++far)
+    {
+        for (int back = 0; back < 2; ++back)
+        {
+            World w = MakeWorld(32);
+            mtwnClipTimelineDef def = mtwnDefaultClipTimelineDef();
+            if (!far)
+            {
+                // Its time holds 0 until 0.5, then jumps to 0.5, over the
+                // track at [0.1, 0.3].
+                def.autoDuration = false;
+                def.timing.duration = 1.0;
+                CHECK(mtwnMakeStepsEasing(2, mtwn_jumpEnd, &def.timing.easing) == mtwn_success,
+                      "two steps");
+            }
+            mtwnNode timeline = 0;
+            CHECK(mtwnClip_AddTimeline(w.context, w.clip, &def, &timeline) == mtwn_success,
+                  "a timeline");
+            mtwnKeyframe keys[2];
+            memset(keys, 0, sizeof keys);
+            keys[1].offset = 1.0;
+            keys[0].easing = keys[1].easing = mtwnMakeLinearEasing();
+            mtwnClipTrackDef track = mtwnDefaultClipTrackDef();
+            track.parent = timeline;
+            track.keyframes = keys;
+            track.keyframeCount = 2;
+            // 1 s at 2^60, where a double is 256 s apart from the next.
+            track.position = At(far ? 0x1p60 : 0.1);
+            track.timing.duration = far ? 1.0 : 0.2;
+            mtwnNode node = 0;
+            CHECK(mtwnClip_AddTrack(w.context, w.clip, &track, &node) == mtwn_success, "a track");
+            CHECK(mtwnClip_Seal(w.context, w.clip) == mtwn_success, "sealed");
+            mtwnPlayerId p = Play(&w, true, 1.0);
+            double at = far ? 0x1p60 : 0.5;
+            double step = far ? 1024.0 : 0.1;
+            mtwnEvent e[32];
+            Update(&w, 0.0);
+            CHECK(mtwnClipPlayer_Seek(w.context, p, back ? at + step : at - step) == mtwn_success,
+                  "sought");
+            Update(&w, 0.001);
+            (void)Read(&w, e, 32);
+            CHECK(mtwnClipPlayer_Sweep(w.context, p, back ? at - step : at + step) == mtwn_success,
+                  "swept");
+            Update(&w, 0.002);
+            uint32_t n = Read(&w, e, 32);
+            uint32_t start = PlaceOf(e, n, mtwn_eventStart, node, back != 0);
+            uint32_t end = PlaceOf(e, n, mtwn_eventEnd, node, back != 0);
+            // Backwards over the step, the time is the double before 0.5.
+            CHECK(start < n && end < n && e[start].clipTime == e[end].clipTime &&
+                      fabs(e[start].clipTime - at) <= 0x1p-52 * at,
+                  "entered and left at one time");
+            CHECK(start < end, far ? "start and end one double: entered, then left"
+                                   : "jumped over: entered, then left");
+            mtwnDestroyContext(w.context);
+        }
+    }
+}
+
 static void TestRewindAndRates(void)
 {
     World w = MakeWorld(16);
@@ -2642,6 +2705,7 @@ int main(void)
     TestSeeks();
     TestSpans();
     TestLeftBeforeEntered();
+    TestPassedOverAtOnce();
     TestIdleSweep();
     TestRewindAndRates();
     TestRateZeroFirst();

@@ -9,9 +9,9 @@
 // passed over, unless the sweep ends where that time's hold meets its
 // motion (an active start or end). Records are pushed in the order they
 // are made: in clip order, a node's iteration records, then its start's
-// and end's, End before Start for a node that lasts and Start before End
-// for one of no duration. src/event.c sorts them, stably, by time once the
-// update is done. Apart from the queue, so that a host with no clip's
+// and end's, at one time End first for a node active just before and
+// Start first for one that was not (FirstKind). src/event.c sorts them,
+// stably, by time once the update is done. Apart from the queue, so that a host with no clip's
 // player links none of it.
 
 #include "context_internal.h"
@@ -97,7 +97,8 @@ typedef struct Kinds
 // A record's iteration at a crossing: the known one, else the levels'.
 static double IterationOf(const mtwnLevel* levels, uint32_t count, double known, double t)
 {
-    return isnan(known) ? mtwnIterationAt(levels, count, t) : known;
+    bool active = false;
+    return isnan(known) ? mtwnIterationAt(levels, count, t, &active) : known;
 }
 
 // The time an iteration record's iteration is looked up at. A first
@@ -567,6 +568,35 @@ static void FindEdge(Sweep* sweep, const mtwnClipSlot* clip, uint32_t node,
     Find(sweep, count, count + 1, &edge, kinds, node, clip->nodes[node - 1].key, iteration, found);
 }
 
+// The kind a node's start and end records begin with where they fall at
+// one time, from the state it was in just before along the sweep (at the
+// sweep's start, the state there). Active, a pass of its parent ended there
+// and the next began, or its parent turned: it was left first. Not, it was
+// passed over at once, or lasts no time: it was entered first. So the
+// later is the state it is in from there. Records at different times sort
+// by time, so then either kind does.
+static mtwnEventKind FirstKind(Sweep* sweep, const mtwnClipSlot* clip, uint32_t node,
+                               const Found* found)
+{
+    for (uint32_t i = 0; i < found->count; ++i)
+    {
+        for (uint32_t j = i + 1; j < found->count; ++j)
+        {
+            if (found->events[i].kind != found->events[j].kind &&
+                found->along[i] == found->along[j])
+            {
+                double at = found->events[i].clipTime;
+                double before = at == sweep->from ? at : nextafter(at, sweep->from);
+                uint32_t count = Chain(sweep->work->levels, clip, node);
+                bool active = false;
+                (void)mtwnIterationAt(sweep->work->levels, count + 1, before, &active);
+                return active ? mtwn_eventEnd : mtwn_eventStart;
+            }
+        }
+    }
+    return mtwn_eventStart;
+}
+
 // A node's records: a mark's crossings, or a track's or timeline's start,
 // iterations and end. Those its parent certainly did not reach are not
 // counted, their counts being 0, nor its iterations when it settled in
@@ -640,14 +670,9 @@ static void NodeEvents(Sweep* sweep, const mtwnClipSlot* clip, uint32_t node,
         FindEdge(sweep, clip, node, parent, activeEnd, (Kinds){mtwn_eventEnd, mtwn_eventStart},
                  n->endIteration, &edges);
     }
-    // A node that lasts is left and entered at one time only where a pass
-    // of its parent ends and the next begins, or its parent turns: it is
-    // left first, so the later of the two is the state it is in from
-    // there. One of no duration is entered and left at one time: entered
-    // first.
     if (edges.count != 0)
     {
-        MakeFound(sweep, &edges, n->activeDuration > 0.0 ? mtwn_eventEnd : mtwn_eventStart);
+        MakeFound(sweep, &edges, FirstKind(sweep, clip, node, &edges));
     }
 }
 
