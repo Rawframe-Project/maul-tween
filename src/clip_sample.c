@@ -483,18 +483,22 @@ void mtwnSettleClipVelocities(mtwnContext* context, uint32_t clip)
     }
 }
 
-// Whether a track's velocity can be left to be computed when read: a
-// number's, not an integer's (whose target holds its rounded value), the
-// track replacing what is under it at full weight, so the target's value
-// is the track's own and its velocity the track's; not one starting from
-// what lies under it, whose weight moves.
+bool mtwnTrackMayLeaveVelocity(const mtwnClipTrackDef* def)
+{
+    mtwnValueKind kind = def->track.kind;
+    bool numbers = kind == mtwn_valueScalar || kind == mtwn_valueVec2 || kind == mtwn_valueVec3 ||
+                   kind == mtwn_valueVec4;
+    return numbers && !def->fromUnderlying;
+}
+
+// Whether a track's velocity can be left to be computed when read: the
+// track may (its node's lazyVelocity, from mtwnTrackMayLeaveVelocity)
+// and replaces what is under it at full weight, so the target's value is
+// the track's own and its velocity the track's.
 MTWN_NODISCARD static bool LeavesVelocity(const mtwnClipNode* node, const mtwnBound* bound,
                                           double weight)
 {
-    mtwnValueKind kind = node->track.kind;
-    bool numbers = kind == mtwn_valueScalar || kind == mtwn_valueVec2 || kind == mtwn_valueVec3 ||
-                   kind == mtwn_valueVec4;
-    return numbers && !node->fromUnderlying && bound->composite == mtwn_compositeReplace &&
+    return node->lazyVelocity && bound->composite == mtwn_compositeReplace &&
            weight * (double)bound->weight == 1.0;
 }
 

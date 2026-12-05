@@ -256,6 +256,8 @@ typedef struct mtwnClipNode
     // For a track: it fades in from what lies under it over its first
     // segment (mtwnClipTrackDef).
     bool fromUnderlying;
+    // For a track: mtwnTrackMayLeaveVelocity, read by every update.
+    bool lazyVelocity;
     // From its timing as finished, for the sweep's shortcuts
     // (src/crossing.h): whether its iterations start after its first,
     // whether the count has positions in them, and whether the timing
@@ -607,6 +609,13 @@ void mtwnSettleVelocity(mtwnContext* context, uint32_t index1);
 // Stores the velocities of the targets left lazy by a clip's tracks, before
 // the clip goes.
 void mtwnSettleClipVelocities(mtwnContext* context, uint32_t clip);
+
+// Whether a track may leave its target's velocity to be computed when
+// read, where its binding replaces at full weight: a number's, not an
+// integer's (whose target holds its rounded value), and not one fading in
+// from what lies under it, whose weight moves. Kept as its node's
+// lazyVelocity.
+MTWN_NODISCARD bool mtwnTrackMayLeaveVelocity(const mtwnClipTrackDef* def);
 
 // A target's velocity left to be computed by a clip's track
 // (src/clip_sample.c).
