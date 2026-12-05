@@ -550,6 +550,7 @@ static MTWN_NOINLINE mtwnResult AddTrackWorker(mtwnClipSlot* clip, const mtwnCli
     node.kind = mtwn_nodeTrack;
     node.incremental = def->incremental;
     node.fromUnderlying = def->fromUnderlying;
+    node.lazyVelocity = mtwnTrackMayLeaveVelocity(def);
     if (def->incremental && def->track.kind == mtwn_valueRotation)
     {
         node.step = Turn(keyframes[0].value, keyframes[def->keyframeCount - 1].value);
