@@ -116,6 +116,9 @@ What lies under a player is what earlier players wrote in this update, or the ta
 ## Not obvious
 
 - A seek jumps: what lies between is not crossed, and a seek record says so. `mtwnClipPlayer_Sweep` and `mtwnClipPlayer_Finish` cross it, their records at once; an idle player, with no time to sweep from, crosses what lies at the time it reaches, as a first update does.
+- A span is crossed, not held as an Unreal notify state is: it has no record each update while it lasts, as a state's tick is.
+- A seek ends no span it leaves and begins none it lands in, where Unreal ends and begins notify states at the next tick; a host that keeps spans active clears them at the seek record, or sweeps instead.
+- A span over a looping parent's seam is ended and begun again there, where an Unreal notify state over the seam stays active.
 - An iteration record is made where an iteration's start is reached and names the iteration current there: the one entered going forwards, the one left going backwards (the one before it follows just after).
 - The queue holds the context def's `eventCapacity` records. A record arriving at a full queue is dropped and counted, never silently: `dropped` gives those since the last read, `mtwnContext_GetEventsDropped` all of them. A host that reads no events sets `eventCapacity` to 0: no records are made, and clips' players skip the work of finding their crossings, which is most of a frame where clips repeat.
 - A rate is 0 or from `MTWN_MIN_RATE` to `MTWN_RATE_LIMIT` (2^-20 to 2^20) in size; another is refused with `mtwn_errorLimit`, NaN with `mtwn_errorInvalid`. A rate change keeps the current time as Web Animations does, through the start time, so at that limit and 10^7 seconds of host time the time is kept to 2 ms.
