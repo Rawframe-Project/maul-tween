@@ -636,7 +636,7 @@ static MTWN_NOINLINE mtwnResult AddInstantWorker(mtwnClipSlot* clip, mtwnNodeKin
     node.end = node.start;
     node.parent = parent;
     node.key = key;
-    node.kind = kind;
+    node.kind = (uint8_t)kind;
     if (kind == mtwn_nodeSpan)
     {
         // One iteration of its duration, filled neither way: its events
