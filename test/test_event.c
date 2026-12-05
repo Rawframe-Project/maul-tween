@@ -572,6 +572,121 @@ static void TestSpans(void)
     mtwnDestroyContext(w.context);
 }
 
+// The place of a node's record of a kind and way among n read, n if none.
+static uint32_t PlaceOf(const mtwnEvent* e, uint32_t n, mtwnEventKind kind, mtwnNode node,
+                        bool backwards)
+{
+    uint32_t i = 0;
+    while (i < n && !(e[i].kind == kind && e[i].node == node && e[i].backwards == backwards))
+    {
+        ++i;
+    }
+    return i;
+}
+
+// Whether a node's record of one kind and way comes before its record of
+// another, both read.
+static bool InOrder(const mtwnEvent* e, uint32_t n, mtwnNode node, mtwnEventKind firstKind,
+                    bool firstBackwards, mtwnEventKind thenKind, bool thenBackwards)
+{
+    uint32_t first = PlaceOf(e, n, firstKind, node, firstBackwards);
+    uint32_t then = PlaceOf(e, n, thenKind, node, thenBackwards);
+    return first < n && then < n && first < then;
+}
+
+// Where a pass of a repeating timeline ends and the next begins, or an
+// alternating one turns, a node that lasts is left and entered at one
+// time: its end comes first, so a host that holds its state from the
+// records holds the one it is in. A node of no duration is entered first.
+static void TestLeftBeforeEntered(void)
+{
+    for (int alternate = 0; alternate < 2; ++alternate)
+    {
+        World w = MakeWorld(32);
+        mtwnClipTimelineDef def = mtwnDefaultClipTimelineDef();
+        def.timing.iterations = HUGE_VAL;
+        def.timing.duration = 1.0;
+        def.timing.direction = alternate ? mtwn_directionAlternate : mtwn_directionNormal;
+        def.autoDuration = false;
+        mtwnNode loop = 0;
+        CHECK(mtwnClip_AddTimeline(w.context, w.clip, &def, &loop) == mtwn_success, "a loop");
+        mtwnKeyframe keys[2];
+        memset(keys, 0, sizeof keys);
+        keys[1].offset = 1.0;
+        keys[0].easing = keys[1].easing = mtwnMakeLinearEasing();
+        mtwnClipTrackDef track = mtwnDefaultClipTrackDef();
+        track.parent = loop;
+        track.keyframes = keys;
+        track.keyframeCount = 2;
+        track.position = At(0.0);
+        track.timing.duration = 1.0;
+        mtwnNode whole = 0;
+        CHECK(mtwnClip_AddTrack(w.context, w.clip, &track, &whole) == mtwn_success,
+              "a track of the whole pass");
+        track.position = At(0.25);
+        track.timing.duration = 0.0;
+        mtwnNode instant = 0;
+        CHECK(mtwnClip_AddTrack(w.context, w.clip, &track, &instant) == mtwn_success,
+              "a track of no duration");
+        mtwnNode span = 0;
+        CHECK(mtwnClip_AddSpan(w.context, w.clip, loop, At(0.0), 1.0, 7, &span) == mtwn_success,
+              "a span of the whole pass");
+        CHECK(mtwnClip_Seal(w.context, w.clip) == mtwn_success, "sealed");
+        mtwnPlayerId p = Play(&w, true, 1.0);
+        mtwnEvent e[32];
+        Update(&w, 0.0);
+        (void)Read(&w, e, 32);
+        Update(&w, 0.5);
+        (void)Read(&w, e, 32);
+        // Past 1: a new pass, or the turn back.
+        Update(&w, 1.5);
+        uint32_t n = Read(&w, e, 32);
+        bool ok = true;
+        for (int k = 0; k < 2; ++k)
+        {
+            mtwnNode node = k == 0 ? whole : span;
+            ok = ok && InOrder(e, n, node, mtwn_eventEnd, false, mtwn_eventStart, alternate != 0);
+        }
+        // Crossed in a new pass; a turn at 1 from 0.5 does not reach it.
+        ok = ok &&
+             (alternate || InOrder(e, n, instant, mtwn_eventStart, false, mtwn_eventEnd, false));
+        CHECK(ok, alternate ? "turning at its end: left, then entered from after it"
+                            : "a new pass: the last left, then the next entered");
+        if (alternate)
+        {
+            // Past 2, where it turns at its start.
+            Update(&w, 2.5);
+            n = Read(&w, e, 32);
+            ok = true;
+            for (int k = 0; k < 2; ++k)
+            {
+                mtwnNode node = k == 0 ? whole : span;
+                ok = ok && InOrder(e, n, node, mtwn_eventEnd, true, mtwn_eventStart, false);
+            }
+            CHECK(ok, "turning at its start: left before it, then entered");
+        }
+        else
+        {
+            // Back past 1, from the second pass into the first.
+            CHECK(mtwnClipPlayer_SetRate(w.context, p, -1.0) == mtwn_success, "backwards");
+            // The rate is taken at the next update: on to 1.6, then back to 0.8.
+            Update(&w, 1.6);
+            (void)Read(&w, e, 32);
+            Update(&w, 2.4);
+            n = Read(&w, e, 32);
+            ok = true;
+            for (int k = 0; k < 2; ++k)
+            {
+                mtwnNode node = k == 0 ? whole : span;
+                ok = ok && InOrder(e, n, node, mtwn_eventEnd, true, mtwn_eventStart, true);
+            }
+            ok = ok && InOrder(e, n, instant, mtwn_eventStart, true, mtwn_eventEnd, true);
+            CHECK(ok, "backwards into the last pass: left, then entered from after it");
+        }
+        mtwnDestroyContext(w.context);
+    }
+}
+
 static void TestRewindAndRates(void)
 {
     World w = MakeWorld(16);
@@ -2526,6 +2641,7 @@ int main(void)
     TestIterationLeftAtTheExactCrossing();
     TestSeeks();
     TestSpans();
+    TestLeftBeforeEntered();
     TestIdleSweep();
     TestRewindAndRates();
     TestRateZeroFirst();

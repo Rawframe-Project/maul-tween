@@ -77,13 +77,14 @@ PARTS = [
 # costs, then the clips' and the transitions' by what a track fading in
 # from what lies under it costs, the transitions' in the context's plan
 # of the larger staged track results, then the clips' by what a keyed
-# span costs.
+# span costs, then by what recording a node's end before its next start
+# at one time costs.
 BUDGETS = {
     "curves": 38300,
     "values": 73900,
     "transitions": 75100,
-    "clips": 189800,
-    "everything": 210500,
+    "clips": 190100,
+    "everything": 210800,
 }
 
 
@@ -146,7 +147,8 @@ RAISED = {
     "0.7 kB, a timing's floor is inline, 0.3 kB, a sample takes a timeline's times from "
     "the sweep before it, 0.7 kB, and a sweep takes a player's first timelines' times at its "
     "start from the sweep before, 0.3 kB, a track fades in from what lies under it, "
-    "3.2 kB, and a span gives keyed start and end records, 0.8 kB",
+    "3.2 kB, a span gives keyed start and end records, 0.8 kB, and a node left and entered "
+    "at one time records its end first, 0.3 kB",
     "everything": "the raises of the parts above",
 }
 
