@@ -804,6 +804,98 @@ static void TestReplayOff(void)
     CHECK(differences == 0, "the same bits with the replay and kept timing forced off");
 }
 
+// Whether a track shares the timing of the sibling before it, both at the
+// clip's start: the two timings differ by what one change makes.
+static uint32_t SharedWith(mtwnTiming first, mtwnTiming second, double secondOffset)
+{
+    mtwnContextDef def = mtwnDefaultContextDef();
+    mtwnContext* context = NULL;
+    CHECK(mtwnCreateContext(&def, &context) == mtwn_success, "a context");
+    mtwnClipDef clipDef = mtwnDefaultClipDef();
+    mtwnClipId clip;
+    CHECK(mtwnCreateClip(context, &clipDef, &clip) == mtwn_success, "a clip");
+    mtwnKeyframe keys[2];
+    memset(keys, 0, sizeof keys);
+    keys[1].offset = 1.0;
+    keys[1].value.x = 1.0f;
+    keys[0].easing = mtwnMakeLinearEasing();
+    keys[1].easing = mtwnMakeLinearEasing();
+    for (uint32_t n = 0; n < 2; ++n)
+    {
+        mtwnClipTrackDef track = mtwnDefaultClipTrackDef();
+        track.slot = n;
+        track.keyframes = keys;
+        track.keyframeCount = 2;
+        track.timing = n == 0 ? first : second;
+        track.position.kind = mtwn_positionAbsolute;
+        track.position.offset = n == 0 ? 0.0 : secondOffset;
+        mtwnNode node;
+        CHECK(mtwnClip_AddTrack(context, clip, &track, &node) == mtwn_success, "a track");
+    }
+    CHECK(mtwnClip_Seal(context, clip) == mtwn_success, "a sealed clip");
+    uint32_t shared = mtwnTestShareTiming(context, clip, true);
+    mtwnDestroyContext(context);
+    return shared;
+}
+
+// sharesTiming compares every input of a timing: siblings at one start
+// whose timings differ in any one of them share nothing.
+static void TestSharingTellsApart(void)
+{
+    static mtwnLinearPoint curves[3][3] = {
+        {{0.0, 0.0}, {0.4, 0.7}, {1.0, 1.0}},
+        {{0.0, 0.0}, {0.6, 0.7}, {1.0, 1.0}},
+        {{0.0, 0.0}, {0.4, 0.8}, {1.0, 1.0}},
+    };
+    mtwnTiming base = mtwnDefaultTiming();
+    base.duration = 0.5;
+    base.iterations = 3.0;
+    base.direction = mtwn_directionAlternate;
+    CHECK(mtwnMakeStepsEasing(3, mtwn_jumpEnd, &base.easing) == mtwn_success, "steps");
+    CHECK(SharedWith(base, base, 0.0) == 1, "the same timing at the same start shared");
+    CHECK(SharedWith(base, base, 0.25) == 0, "another start");
+    // Each pair one change apart: from[k] and apart[k].
+    mtwnTiming from[17];
+    mtwnTiming apart[17];
+    for (int k = 0; k < 17; ++k)
+    {
+        from[k] = base;
+        apart[k] = base;
+    }
+    // Circ and bounce carry the same parameters: they differ in their kind
+    // alone.
+    CHECK(mtwnMakePennerEasing(mtwn_easingCirc, mtwn_easeIn, &from[0].easing) == mtwn_success,
+          "circ");
+    CHECK(mtwnMakePennerEasing(mtwn_easingBounce, mtwn_easeIn, &apart[0].easing) == mtwn_success,
+          "bounce");
+    CHECK(mtwnMakeCubicBezierEasing(0.4, 0.0, 0.6, 1.0, &from[4].easing) == mtwn_success, "bezier");
+    CHECK(mtwnMakeLinearPointsEasing(curves[0], 3, &from[5].easing) == mtwn_success, "a curve");
+    from[6] = from[5];
+    CHECK(SharedWith(from[5], from[5], 0.0) == 1, "the same linear() shared");
+    apart[1].easing.mode = mtwn_easeOut;
+    CHECK(mtwnMakeStepsEasing(3, mtwn_jumpStart, &apart[2].easing) == mtwn_success, "jump start");
+    CHECK(mtwnMakeStepsEasing(4, mtwn_jumpEnd, &apart[3].easing) == mtwn_success, "4 steps");
+    CHECK(mtwnMakeCubicBezierEasing(0.4, 0.1, 0.6, 1.0, &apart[4].easing) == mtwn_success, "y1");
+    CHECK(mtwnMakeLinearPointsEasing(curves[1], 3, &apart[5].easing) == mtwn_success, "input");
+    CHECK(mtwnMakeLinearPointsEasing(curves[2], 3, &apart[6].easing) == mtwn_success, "output");
+    apart[7].delay = 0.1;
+    apart[8].endDelay = -0.1;
+    apart[9].iterationStart = 0.5;
+    apart[10].iterations = 2.0;
+    apart[11].duration = 0.4;
+    apart[12].repeatDelay = 0.1;
+    apart[13].playbackRate = 2.0;
+    apart[14].fill = mtwn_fillBoth;
+    apart[15].direction = mtwn_directionReverse;
+    apart[16].alternateEasing = mtwn_alternateRepeatsShape;
+    uint32_t shared = 0;
+    for (int k = 0; k < 17; ++k)
+    {
+        shared += SharedWith(from[k], apart[k], 0.0);
+    }
+    CHECK(shared == 0, "siblings one input apart, each, share nothing");
+}
+
 // A group's records stop at its staging: past one as large as the queue
 // they are dropped, past a smaller one the player runs out; the next
 // group's staging is never written.
@@ -1580,6 +1672,7 @@ int main(int argc, char** argv)
     TestStagingBounds();
     TestTracksRunOut();
     TestOneTimeOrder();
+    TestSharingTellsApart();
     TestThreads(43);
     TestDeepThreads(51);
     return s_failures == 0 ? 0 : 1;
