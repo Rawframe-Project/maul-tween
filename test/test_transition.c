@@ -1634,6 +1634,48 @@ static void TestReversal(void)
     mtwnDestroyContext(context);
 }
 
+// Only an eased transition is reversed: a spring keeps its start velocity
+// where an easing keeps its reversing start and shortening, so one whose
+// velocity reads as an eased one's (channels 0 and 1 at rest, as a start of
+// 0, and channel 2 at half, as a shortening of a half), with a duration
+// that would make its eased share small, must still not shorten the
+// easing that sends its target back to 0.
+static void TestReversalOfASpring(void)
+{
+    mtwnContextDef contextDef = mtwnDefaultContextDef();
+    mtwnContext* context = NULL;
+    CHECK(mtwnCreateContext(&contextDef, &context) == mtwn_success, "a context");
+    mtwnTargetId x;
+    CHECK(mtwnCreateTarget(context, mtwn_valueVec4, s_zero, &x) == mtwn_success, "a target");
+    mtwnTransitionDef spring = mtwnDefaultTransitionDef();
+    spring.target = x;
+    spring.kind = mtwn_transitionSpring;
+    spring.value = (mtwnVec4){10.0f, 10.0f, 10.0f, 10.0f};
+    spring.velocitySource = mtwn_velocityGiven;
+    spring.velocity = (mtwnVec4){0.0f, 0.0f, 0.5f, 0.0f};
+    // A spring takes no duration; one given stands where an easing's would,
+    // so an eased share read from it would be well below 1.
+    spring.duration = 100.0;
+    mtwnPlayerId springing;
+    CHECK(mtwnStartTransition(context, &spring, &springing) == mtwn_success, "a spring");
+    CHECK(mtwnContext_Update(context, 0, NULL, 0, NULL) == mtwn_success &&
+              mtwnContext_Update(context, s_second / 4, NULL, 0, NULL) == mtwn_success &&
+              mtwnPlayer_IsValid(context, springing),
+          "the spring running");
+    mtwnEasing linear = mtwnMakeLinearEasing();
+    mtwnTransitionDef back = mtwnDefaultTransitionDef();
+    back.target = x;
+    back.value = s_zero;
+    back.duration = 1.0;
+    back.easing = linear;
+    back.reverses = true;
+    mtwnPlayerId easing;
+    CHECK(mtwnStartTransition(context, &back, &easing) == mtwn_success, "an easing back");
+    CHECK(Lasts(context, x, easing, s_second / 4, s_second, s_zero),
+          "the easing back from a spring takes its whole duration");
+    mtwnDestroyContext(context);
+}
+
 // The reversal's ends compare as CSS compares computed values: 0 and -0
 // are the same end.
 static void TestReversalSignedZero(void)
@@ -1891,6 +1933,7 @@ int main(void)
 {
     TestLinearPointsCopied();
     TestReversal();
+    TestReversalOfASpring();
     TestPowerModes();
     TestSlowSpring();
     TestReversalEdges();
