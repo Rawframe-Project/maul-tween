@@ -243,7 +243,9 @@ typedef struct mtwnClipNode
     uint32_t parent;
     uint32_t slot;
     uint32_t key;
-    mtwnNodeKind kind;
+    // An mtwnNodeKind, in a byte so that with the flags below a node
+    // stays 304 bytes, the clip storage it takes.
+    uint8_t kind;
     bool autoDuration;
     // Timelines above it below the root; the root's is 0.
     uint8_t depth;
@@ -267,6 +269,11 @@ typedef struct mtwnClipNode
     bool modelPositions;
     mtwnVec4 step;
 } mtwnClipNode;
+
+// A node's size is clip storage a host counts (mtwnContext_GetClipBytes):
+// a field that grows it is a decision, stated as such.
+static_assert(sizeof(void*) != 8 || sizeof(mtwnClipNode) == 304,
+              "a clip node stays 304 bytes on a 64-bit target");
 
 // A clip, in the context's pool; its storage is a block of its own.
 // A node's time during a sample: the time it gives its children now and
