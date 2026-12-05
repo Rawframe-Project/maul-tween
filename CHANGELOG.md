@@ -7,6 +7,18 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.2.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.0...v1.2.1) (2026-12-05)
+
+
+### Fixed
+
+* **clip:** keep a clip node at its 1.2.0 size ([#383](https://github.com/Rawframe-Project/maul-tween/issues/383)) ([baf3ba0](https://github.com/Rawframe-Project/maul-tween/commit/baf3ba0c972288f76271901142dd5ab59e1e7765))
+
+
+### Changed
+
+* **clip:** decide a track's lazy velocity when it is added ([#380](https://github.com/Rawframe-Project/maul-tween/issues/380)) ([686e286](https://github.com/Rawframe-Project/maul-tween/commit/686e2865c0c602b126091673e17c98bbb20e0a6a))
+
 ## [1.2.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.4...v1.2.0) (2026-12-04)
 
 This release adds two things clips lacked: a track that starts from whatever its target shows, as Web Animations' implicit first keyframe and an editor's capture blend do ([#367](https://github.com/Rawframe-Project/maul-tween/pull/367)), and spans, keyed intervals that give start and end records, as animation notify states do ([#371](https://github.com/Rawframe-Project/maul-tween/pull/371)). Every result of a call that existed before is the same bits. Two public structs gain a field, so the binary interface changes: a program built against 1.1's headers is refused with `mtwn_errorVersion` and must be rebuilt.
