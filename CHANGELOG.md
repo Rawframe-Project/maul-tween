@@ -7,6 +7,14 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.2.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.0...v1.2.1) (2026-12-05)
+
+This release makes clip players do less work in each update, with every result the same bits and every clip taking the clip storage it took in 1.2.0 ([#380](https://github.com/Rawframe-Project/maul-tween/pull/380), [#383](https://github.com/Rawframe-Project/maul-tween/pull/383)). The API and the ABI are unchanged.
+
+### Changed
+
+- A clip track decides when it is added whether it may leave its target's velocity to be worked out when read (a number's, not an integer's, and not one fading in from what lies under it), where each update decided it again for every track it sampled. Counted by callgrind against 1.2.0, the bench's 1,000 clip players update with 2.0% fewer instructions in step, 0.2% fewer spread 1 ms apart and 0.3% fewer spread in a context that makes no event records. A clip node keeps its kind in a byte to make room for the decision, so `mtwnContext_GetClipBytes` gives 1.2.0's numbers ([#380](https://github.com/Rawframe-Project/maul-tween/pull/380), [#383](https://github.com/Rawframe-Project/maul-tween/pull/383)).
+
 ## [1.2.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.4...v1.2.0) (2026-12-04)
 
 This release adds two things clips lacked: a track that starts from whatever its target shows, as Web Animations' implicit first keyframe and an editor's capture blend do ([#367](https://github.com/Rawframe-Project/maul-tween/pull/367)), and spans, keyed intervals that give start and end records, as animation notify states do ([#371](https://github.com/Rawframe-Project/maul-tween/pull/371)). Every result of a call that existed before is the same bits. Two public structs gain a field, so the binary interface changes: a program built against 1.1's headers is refused with `mtwn_errorVersion` and must be rebuilt.
