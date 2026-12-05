@@ -9,10 +9,16 @@ built against another minor version's headers is refused with
 
 ## [1.3.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.1...v1.3.0) (2026-12-05)
 
+This release changes one thing: the order of event records at one time. A node that is left and entered at one time now records its end before its next start, so a host that keeps what is active from the records ends the update with it active ([#386](https://github.com/Rawframe-Project/maul-tween/pull/386)). No value, velocity, count or time changes. The API is unchanged. As in every minor release, `MTWN_ABI_VERSION` and the shared library's SOVERSION move to 1.3, so a program built against 1.2's headers is refused with `mtwn_errorVersion` and must be rebuilt.
 
-### Added
+### Changed
 
-* **event:** record a node's end before its next start at one time ([#386](https://github.com/Rawframe-Project/maul-tween/issues/386)) ([150efee](https://github.com/Rawframe-Project/maul-tween/commit/150efee948124d0047bcfb4bc6b23668a891204f))
+- Event records change order for these hosts only, and every other result is the same bits.
+  - **Loops and turns.** A node is left and entered at one time where a pass of a looping parent ends and the next begins, where an alternating parent turns, and where a player runs back over either. This covers tracks, timelines and spans. Such a node now gives its `mtwn_eventEnd` record before its `mtwn_eventStart`. It gave the start first, so a host that set a span or a track active on its start and inactive on its end saw it inactive after the update, though it was playing.
+  - **Zero-duration nodes.** A node of no duration, entered and left at one time, gives its start before its end both ways. Crossed backwards, it gave its end first.
+  - **Who sees it.** Hosts with looping or alternating timelines, and hosts that cross zero-duration nodes backwards. Those that replay or compare frames across versions see these records' order change.
+  - **Cost.** Counted by callgrind against 1.2.1, the bench's 1,000 clip players update with 0.32% more instructions when spread 1 ms apart in a context that makes event records, 0.003% more in step, and the same in a context that makes none. Code that links clips grows by 0.3 kB ([#386](https://github.com/Rawframe-Project/maul-tween/pull/386)).
+- The players guide states the record order at one time. It also says where spans differ from Unreal's animation notify states: no record each update, a seek ends and begins none, and a span over a loop's seam is ended and begun again. The clips guide says where `fromUnderlying` differs from Web Animations' implicit keyframes: the first keyframe's easing shapes the fade, and only the first keyframe is implicit ([#386](https://github.com/Rawframe-Project/maul-tween/pull/386), [#387](https://github.com/Rawframe-Project/maul-tween/pull/387)).
 
 ## [1.2.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.0...v1.2.1) (2026-12-05)
 
