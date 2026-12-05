@@ -224,6 +224,10 @@ static void TestDecayPastTheRange(void)
     CHECK(Relative(ComputeDecayCrossingTime(&gentle, -1e308, 1e300, 1e308),
                    -WIDE_LOG1P(-(Wide)share) / (Wide)1e-10) <= 4e-16,
           "a distance past the doubles");
+    // target - position overflows and the share, 2e308 2^-1074 / 1e300, is
+    // below the normal doubles: d, halved, is doubled back in d / v, 2e8.
+    CHECK(Relative(ComputeDecayCrossingTime(&faint, -1e308, 1e300, 1e308), (Wide)2e8) <= 2e-16,
+          "a distance past the doubles at a share below the normal doubles");
     // The speed ratio 1e600 overflows: ln 1e300 - ln 1e-300.
     mtwnDecay unit;
     CHECK(mtwnMakeDecay(1.0, &unit) == mtwn_success, "a unit decay");
