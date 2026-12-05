@@ -7,6 +7,13 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.3.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.0...v1.3.1) (2026-12-05)
+
+
+### Fixed
+
+* **event:** order a node's start and end at one time by its prior state ([#390](https://github.com/Rawframe-Project/maul-tween/issues/390)) ([9b5e6c2](https://github.com/Rawframe-Project/maul-tween/commit/9b5e6c29a5cb8e1a7a9ee1f4e70484641877a894))
+
 ## [1.3.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.1...v1.3.0) (2026-12-05)
 
 This release changes one thing: the order of event records at one time. A node that is left and entered at one time now records its end before its next start, so a host that keeps what is active from the records ends the update with it active ([#386](https://github.com/Rawframe-Project/maul-tween/pull/386)). No value, velocity, count or time changes. The API is unchanged. As in every minor release, `MTWN_ABI_VERSION` and the shared library's SOVERSION move to 1.3, so a program built against 1.2's headers is refused with `mtwn_errorVersion` and must be rebuilt.
