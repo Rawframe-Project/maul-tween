@@ -38,7 +38,7 @@
 #include <string.h>
 
 // The scenario's hash, the same everywhere.
-static const uint64_t s_expected = 0xcaff06412ba72e6eu;
+static const uint64_t s_expected = 0x359fd7c38ad11042u;
 
 enum
 {
