@@ -9,15 +9,11 @@ built against another minor version's headers is refused with
 
 ## [1.2.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.2.0...v1.2.1) (2026-12-05)
 
-
-### Fixed
-
-* **clip:** keep a clip node at its 1.2.0 size ([#383](https://github.com/Rawframe-Project/maul-tween/issues/383)) ([baf3ba0](https://github.com/Rawframe-Project/maul-tween/commit/baf3ba0c972288f76271901142dd5ab59e1e7765))
-
+This release makes clip players do less work in each update, with every result the same bits and every clip taking the clip storage it took in 1.2.0 ([#380](https://github.com/Rawframe-Project/maul-tween/pull/380), [#383](https://github.com/Rawframe-Project/maul-tween/pull/383)). The API and the ABI are unchanged.
 
 ### Changed
 
-* **clip:** decide a track's lazy velocity when it is added ([#380](https://github.com/Rawframe-Project/maul-tween/issues/380)) ([686e286](https://github.com/Rawframe-Project/maul-tween/commit/686e2865c0c602b126091673e17c98bbb20e0a6a))
+- A clip track decides when it is added whether it may leave its target's velocity to be worked out when read (a number's, not an integer's, and not one fading in from what lies under it), where each update decided it again for every track it sampled. Counted by callgrind against 1.2.0, the bench's 1,000 clip players update with 2.0% fewer instructions in step, 0.2% fewer spread 1 ms apart and 0.3% fewer spread in a context that makes no event records. A clip node keeps its kind in a byte to make room for the decision, so `mtwnContext_GetClipBytes` gives 1.2.0's numbers ([#380](https://github.com/Rawframe-Project/maul-tween/pull/380), [#383](https://github.com/Rawframe-Project/maul-tween/pull/383)).
 
 ## [1.2.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.1.4...v1.2.0) (2026-12-04)
 
