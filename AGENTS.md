@@ -13,14 +13,15 @@ It never compromises on:
 ## Commands
 
 ```sh
-tools/check.sh changed                           # before every push: rules, formatting, the tests the changes reach (under 2 min)
+tools/check.sh quick                             # the pre-push hook runs it: rules and formatting, no build (under 30 s)
+tools/check.sh changed                           # also clang-tidy and the tests the changes reach (under 2 min)
 tools/check.sh pr                                # what the pull request check runs (under 10 min)
 tools/check.sh full                              # every Linux preset, the nightly scenes, longer fuzzing (under 20 min)
 cmake --preset linux-clang-20-asan && cmake --build --preset linux-clang-20-asan
 ctest --preset linux-clang-20-asan -L player     # one suite, by label, assertions on
 ```
 
-Ubuntu 24.04's default `gcc` is 13, which the family refuses; use `gcc-14` or `clang-20`. Run the `pr` and `full` tiers, full builds and fuzzing through the workspace's heavy-job wrapper (on Windows, in the workspace's WSL distribution through its `tools/linux.sh`). Each suite is `test/test_<label>.c`, labeled with its name; the large random scenes also carry `nightly` and run only in the `linux-clang-20-nightly` preset ([checks.md](docs/operations/checks.md)).
+Ubuntu 24.04's default `gcc` is 13, which the family refuses; use `gcc-14` or `clang-20`. Run the `changed`, `pr` and `full` tiers, full builds and fuzzing through the workspace's heavy-job wrapper (on Windows, in the workspace's WSL distribution through its `tools/linux.sh`). Each suite is `test/test_<label>.c`, labeled with its name; the large random scenes also carry `nightly` and run only in the `linux-clang-20-nightly` preset ([checks.md](docs/operations/checks.md)).
 
 ## Ways to hurt yourself
 

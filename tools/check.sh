@@ -2,16 +2,18 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Sirac Ozmen
 #
-# The checks, in three tiers. Each tier includes the one before it.
+# The checks, in four tiers. Each tier includes the one before it.
 #
-#   tools/check.sh changed   the files changed against origin/main: the
-#                            source rules, formatting, the documentation
-#                            checks, clang-tidy with the assertions compiled
-#                            out and live on the changed sources (on all
-#                            of them when a library header changed), the
-#                            linux-clang-20-asan preset (assertions on), and
-#                            the test labels the changes reach. Under two
-#                            minutes; run it before every push.
+#   tools/check.sh quick     the source rules, the documentation checks and
+#                            the format of the files changed against
+#                            origin/main; it builds nothing. The pre-push
+#                            hook (tools/hooks/pre-push) runs it.
+#   tools/check.sh changed   also, for the files changed: clang-tidy with
+#                            the assertions compiled out and live on the
+#                            changed sources (on all of them when a library
+#                            header changed), the linux-clang-20-asan preset
+#                            (assertions on), and the test labels the
+#                            changes reach. Under two minutes.
 #   tools/check.sh pr        what the pull request check runs on this
 #                            machine: every rule, the generators and oracles,
 #                            clang-tidy with the assertions compiled out and
@@ -33,9 +35,9 @@ set -euo pipefail
 
 tier=${1:-changed}
 case "$tier" in
-changed | pr | full) ;;
+quick | changed | pr | full) ;;
 *)
-    echo "usage: tools/check.sh [changed|pr|full]" >&2
+    echo "usage: tools/check.sh [quick|changed|pr|full]" >&2
     exit 2
     ;;
 esac
@@ -162,7 +164,7 @@ tidy() { # files
     done
 }
 
-if [ "$tier" = changed ]; then
+if [ "$tier" = quick ] || [ "$tier" = changed ]; then
     base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
     mapfile -t changed < <({
         git diff --name-only "$base"
@@ -179,6 +181,9 @@ if [ "$tier" = changed ]; then
     if [ ${#present[@]} -gt 0 ]; then
         step "clang-format on ${#present[@]} changed files"
         clang-format --dry-run -Werror "${present[@]}"
+    fi
+    if [ "$tier" = quick ]; then
+        exit 0
     fi
     # The changed files of the pr tier's set, new ones too; none runs none.
     # A changed header of the library's reaches sources that did not
