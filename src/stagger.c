@@ -202,8 +202,8 @@ static void Spread(const mtwnStagger* stagger, uint32_t count, double* leastOut,
 
 // The offset of an item at a distance: normalized, eased and scaled. A
 // negative span runs from the farthest items, which take the start, on
-// the easing turned around, as GSAP's distribute does, so no offset falls
-// below the start.
+// the easing turned around, as GSAP's distribute does, so an offset falls
+// below the start only where the easing gives a value below 0.
 static MTWN_NOINLINE double Offset(const mtwnStagger* stagger, double distance, double least,
                                    double range, double span)
 {

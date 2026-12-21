@@ -392,11 +392,35 @@ static void TestEasingChangedAfterCheck(void)
           "finite on both passes, the offsets written");
 }
 
+// Which of six offsets a transition takes as its delay, a bit each.
+static uint32_t TakenAsDelays(const double* offsets)
+{
+    mtwnContextDef def = mtwnDefaultContextDef();
+    mtwnContext* context = NULL;
+    CHECK(mtwnCreateContext(&def, &context) == mtwn_success, "a context");
+    uint32_t taken = 0;
+    for (uint32_t i = 0; i < 6; ++i)
+    {
+        mtwnTargetId target;
+        CHECK(mtwnCreateTarget(context, mtwn_valueScalar, (mtwnVec4){0}, &target) == mtwn_success,
+              "a target");
+        mtwnTransitionDef transition = mtwnDefaultTransitionDef();
+        transition.target = target;
+        transition.value = (mtwnVec4){1.0f, 0.0f, 0.0f, 0.0f};
+        transition.delay = offsets[i];
+        mtwnPlayerId player;
+        taken |= (uint32_t)(mtwnStartTransition(context, &transition, &player) == mtwn_success)
+                 << i;
+    }
+    mtwnDestroyContext(context);
+    return taken;
+}
+
 // A negative spacing reverses the order as GSAP 3.15.0's distribute does:
 // a row of six from the first with each -0.1 is 0.5, 0.4, ..., 0 in GSAP,
 // and eased by power1.in (the quadratic) 0.5, 0.32, 0.18, 0.08, 0.02, 0,
-// each GSAP's output, which it rounds to 1e-7. So the offsets stay valid
-// delays: a transition takes each.
+// each GSAP's output, which it rounds to 1e-7. Neither easing goes below
+// 0, so no offset does and a transition takes each as its delay.
 static void TestNegativeSpacing(void)
 {
     const double linear[6] = {0.5, 0.4, 0.3, 0.2, 0.1, 0.0};
@@ -409,24 +433,36 @@ static void TestNegativeSpacing(void)
     CHECK(mtwnMakePowerEasing(mtwn_easeIn, 2.0, &stagger.easing) == mtwn_success &&
               mtwnComputeStagger(&stagger, 6, got) == mtwn_success && NearAll(got, quad, 6),
           "GSAP's offsets for a negative each, eased");
-    mtwnContextDef def = mtwnDefaultContextDef();
-    mtwnContext* context = NULL;
-    CHECK(mtwnCreateContext(&def, &context) == mtwn_success, "a context");
-    int taken = 0;
-    for (int i = 0; i < 6; ++i)
+    CHECK(TakenAsDelays(got) == 0x3Fu,
+          "every offset of a negative spacing taken as a transition's delay");
+}
+
+// A back in, u^2 (2.70158 u - 1.70158), is below 0 for u in (0, 0.63), so
+// of six offsets from 0 those at 0.2, 0.4 and 0.6 of the way fall below
+// the start with either sign of the spacing, and a transition refuses
+// them until the start is raised by the dip, at most 0.1 of the spread.
+static void TestDippingEasing(void)
+{
+    mtwnStagger stagger = mtwnDefaultStagger();
+    CHECK(mtwnMakeBackEasing(mtwn_easeIn, 1.70158, &stagger.easing) == mtwn_success, "a back in");
+    for (int sign = -1; sign <= 1; sign += 2)
     {
-        mtwnTargetId target;
-        CHECK(mtwnCreateTarget(context, mtwn_valueScalar, (mtwnVec4){0}, &target) == mtwn_success,
-              "a target");
-        mtwnTransitionDef transition = mtwnDefaultTransitionDef();
-        transition.target = target;
-        transition.value = (mtwnVec4){1.0f, 0.0f, 0.0f, 0.0f};
-        transition.delay = got[i];
-        mtwnPlayerId player;
-        taken += mtwnStartTransition(context, &transition, &player) == mtwn_success;
+        stagger.spacing = 0.1 * sign;
+        double got[6];
+        stagger.start = 0.0;
+        CHECK(mtwnComputeStagger(&stagger, 6, got) == mtwn_success, "a dipping easing");
+        uint32_t below = 0;
+        for (uint32_t i = 0; i < 6; ++i)
+        {
+            below |= (uint32_t)(got[i] < 0.0) << i;
+        }
+        uint32_t expected = sign < 0 ? 0x1Cu : 0x0Eu;
+        CHECK(below == expected, "the items in the dip below the start");
+        CHECK(TakenAsDelays(got) == (~expected & 0x3Fu), "refused as delays, the others taken");
+        stagger.start = 0.05;
+        CHECK(mtwnComputeStagger(&stagger, 6, got) == mtwn_success && TakenAsDelays(got) == 0x3Fu,
+              "every one a delay once the start is raised by the dip");
     }
-    mtwnDestroyContext(context);
-    CHECK(taken == 6, "every offset of a negative spacing taken as a transition's delay");
 }
 
 // The draw gives every place the same share. Over 3 * 2^30 places a draw
@@ -499,5 +535,6 @@ int main(void)
     TestOffsetsPastTheDoubles();
     TestEasingChangedAfterCheck();
     TestNegativeSpacing();
+    TestDippingEasing();
     return s_failures == 0 ? 0 : 1;
 }
