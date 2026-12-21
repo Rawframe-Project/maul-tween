@@ -4,15 +4,16 @@ What verifies a change, locally and in CI, and the time each may take.
 
 ## Locally
 
-`tools/check.sh` runs the checks in three tiers; each includes the one before it. Its builds are the CI cells' presets from `CMakePresets.json`, in `out/<preset>`; the other trees go to `out/check-*`, each with its log beside it.
+`tools/check.sh` runs the checks in four tiers; each includes the one before it. Its builds are the CI cells' presets from `CMakePresets.json`, in `out/<preset>`; the other trees go to `out/check-*`, each with its log beside it.
 
 | Tier | Runs | Budget |
 |---|---|---|
-| `changed` | The source, module, length, API documentation, snippet and test hygiene rules (with the hygiene check's self-test), the organization's documentation check, `clang-format` on the changed C files, clang-tidy twice (below) on the changed files of the `pr` tier's set (`src/*.c`, none when no source changed), and the `linux-clang-20-asan` preset (assertions on) with the CTest labels the changed files reach. | under 2 minutes |
+| `quick` | The source, module, length, API documentation, snippet and test hygiene rules (with the hygiene check's self-test), the organization's documentation check, and `clang-format` on the changed C files. It builds nothing. | under 30 seconds |
+| `changed` | Also clang-tidy twice (below) on the changed files of the `pr` tier's set (`src/*.c`, none when no source changed), and the `linux-clang-20-asan` preset (assertions on) with the CTest labels the changed files reach. | under 2 minutes |
 | `pr` | Every rule on every file, the generators and oracles with `--check`, clang-tidy twice (below), the `linux-gcc-14` preset, the code size budgets, the `linux-clang-20-asan` preset, and 10 seconds of fuzzing per target. | under 10 minutes |
 | `full` | Also 60 seconds per fuzz target and every other Linux preset: ThreadSanitizer, MemorySanitizer, the shared library with the package test, 32-bit x86, Clang Release, and `linux-clang-20-nightly`, which runs the nightly scenes too. | under 20 minutes |
 
-Every preset a tier runs has its configured tests checked for a label (`check_test_hygiene.py --ctest`) before it builds. Run `changed` before every push. In the workspace, run `pr` and `full` through the workspace's heavy-job wrapper.
+Every preset a tier runs has its configured tests checked for a label (`check_test_hygiene.py --ctest`) before it builds. The pre-push hook runs `quick` (`git config core.hooksPath tools/hooks`, once per checkout). CI is the full check, and nothing merges until it is green, so before a push build what changed and run the tests it reaches, which `changed` does. In the workspace, run `changed`, `pr` and `full` through the workspace's heavy-job wrapper.
 
 ## In CI
 
