@@ -1151,9 +1151,10 @@ static void Values(Bytes* in)
     {
         Fail("an angle's refusal", (double)angled);
     }
-    // A linear mix of finite angles and progress near 1e300 overflows to
-    // opposite infinities, as the arithmetic must: checked when ordinary.
-    if (angled == mtwn_success && in->ordinary && !isfinite(angle))
+    // Finite between the ends, however far apart; past them it may pass the
+    // doubles to an infinity, never to a NaN.
+    bool between = angles[2] >= 0.0 && angles[2] <= 1.0;
+    if (angled == mtwn_success && (between ? !isfinite(angle) : isnan(angle)))
     {
         Fail("an angle", angle);
     }

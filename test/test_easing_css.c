@@ -10,7 +10,10 @@
 #include "test_harness.h"
 #include "test_values.h"
 
+#include "maul-tween/context.h"
 #include "maul-tween/easing.h"
+#include "maul-tween/target.h"
+#include "maul-tween/transition.h"
 
 #include <float.h>
 #include <math.h>
@@ -469,6 +472,39 @@ static void TestLinearFiniteForAnyPoints(void)
           "outputs whose difference overflows, extended, saturate");
 }
 
+// Inputs not given between neighbors whose difference passes the doubles
+// are spread evenly like any others: at a quarter, half and
+// three quarters of the way from -2^1023 to 2^1023, so the easing is the
+// line from end to end, and a transition, which takes only points as a
+// maker leaves them, takes it. They were infinite, the easing 0 everywhere
+// and the transition refused.
+static void TestLinearSpreadFarApart(void)
+{
+    mtwnLinearPoint points[5] = {
+        {-0x1.0p1023, 0.0}, {NONE, 0.25}, {NONE, 0.5}, {NONE, 0.75}, {0x1.0p1023, 1.0}};
+    mtwnEasing easing;
+    CHECK(mtwnMakeLinearPointsEasing(points, 5, &easing) == mtwn_success, "made");
+    CHECK(points[1].input == -0x1.0p1022 && points[2].input == 0.0 && points[3].input == 0x1.0p1022,
+          "spread evenly between neighbors past the doubles apart");
+    CHECK(EaseAt(&easing, 0.0, false) == 0.5 && EaseAt(&easing, 0x1.0p1021, false) == 0.625 &&
+              EaseAt(&easing, -0x1.0p1021, false) == 0.375,
+          "the line through them");
+    mtwnContextDef def = mtwnDefaultContextDef();
+    def.pointsPerTransition = 5;
+    mtwnContext* context = NULL;
+    CHECK(mtwnCreateContext(&def, &context) == mtwn_success, "a context");
+    mtwnTargetId target;
+    CHECK(mtwnCreateTarget(context, mtwn_valueScalar, (mtwnVec4){0}, &target) == mtwn_success,
+          "a target");
+    mtwnTransitionDef transition = mtwnDefaultTransitionDef();
+    transition.target = target;
+    transition.easing = easing;
+    mtwnPlayerId player;
+    CHECK(mtwnStartTransition(context, &transition, &player) == mtwn_success,
+          "taken by a transition");
+    mtwnDestroyContext(context);
+}
+
 // A cubic bezier's end tangents and steps far past the ends stay finite.
 static void TestCssCurvesFinite(void)
 {
@@ -528,6 +564,7 @@ int main(void)
     TestModesAndTheBeforeFlag();
     TestLinearMeetsItsPoints();
     TestLinearFiniteForAnyPoints();
+    TestLinearSpreadFarApart();
     TestCssCurvesFinite();
     return s_failures == 0 ? 0 : 1;
 }

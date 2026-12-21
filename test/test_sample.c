@@ -382,6 +382,36 @@ static void TestTableHostValues(void)
           "a host's NaN taken as the progress");
 }
 
+// From 1e308 to -1e308, and infinite everywhere between.
+static double Between(void* context, double progress)
+{
+    (void)context;
+    return progress == 0.0 ? 1e308 : (progress == 1.0 ? -1e308 : -HUGE_VAL);
+}
+
+// Ends whose difference passes the doubles: the chord between them is
+// finite, so a line there is fitted by its two points, and a curve that is
+// infinite between them misses it and is refused at the split. The chord
+// was infinite too, so the line was split and the curve's miss was NaN,
+// taken as none: two points returned for a curve that meets neither.
+static void TestFitFarApart(void)
+{
+    mtwnLinearPoint wide[2] = {{0.0, 0x1.0p1023}, {1.0, -0x1.0p1023}};
+    mtwnEasing line;
+    uint32_t count = 7;
+    CHECK(mtwnMakeLinearPointsEasing(wide, 2, &line) == mtwn_success &&
+              mtwnFitLinearEasing(&line, 0x1.0p980, s_points, s_capacity, &count) == mtwn_success &&
+              count == 2 && s_points[0].output == 0x1.0p1023 && s_points[1].output == -0x1.0p1023,
+          "a line past the doubles from end to end is its two ends");
+    mtwnEasing between;
+    count = 7;
+    CHECK(mtwnMakeHostEasing(mtwn_easeIn, Between, NULL, &between) == mtwn_success &&
+              mtwnFitLinearEasing(&between, 1e-3, s_points, s_capacity, &count) ==
+                  mtwn_errorInvalid &&
+              count == 7,
+          "a curve infinite between such ends is refused");
+}
+
 static void TestFitRefusals(void)
 {
     uint32_t count = 7;
@@ -442,6 +472,7 @@ int main(void)
     TestJumpsEnd();
     TestFitAsDeepAsItGoes();
     TestFitRefusals();
+    TestFitFarApart();
     TestTableHostValues();
     return s_failures == 0 ? 0 : 1;
 }
