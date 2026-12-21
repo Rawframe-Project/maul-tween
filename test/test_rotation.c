@@ -453,8 +453,54 @@ static void TestMixChecks(void)
           "a forged angle's weights held within the floats");
 }
 
+// Angles whose difference, or whose turns, pass the doubles: each end at
+// its progress, the halfway between them, finite from 0 to 1 and never NaN
+// past the ends. The difference was infinite, so raw at 1 was NaN and
+// halfway an infinity, and the other methods' turns were NaN.
+static void TestAnglesFarApart(void)
+{
+    const double angles[] = {0.0,    1.0,     -1.0,     0x1.0p1023, -0x1.0p1023, 1e308,
+                             -1e308, DBL_MAX, -DBL_MAX, 0x1.0p970,  1e300,       -0x1.0p-1074};
+    const double within[] = {0.0, 1e-300, 0.25, 0.5, nextafter(1.0, 0.0), 1.0};
+    const double past[] = {-DBL_MAX, -1.0, 2.0, DBL_MAX};
+    enum
+    {
+        s_angles = sizeof angles / sizeof *angles,
+    };
+    int finite = 0;
+    int numbers = 0;
+    for (int i = 0; i < s_angles * s_angles; ++i)
+    {
+        double from = angles[i / s_angles];
+        double to = angles[i % s_angles];
+        for (int32_t method = mtwn_angleRaw; method <= mtwn_angleDecreasing; ++method)
+        {
+            for (int p = 0; p < 6; ++p)
+            {
+                finite += isfinite(MixAngle(from, to, method, within[p]));
+            }
+            for (int p = 0; p < 4; ++p)
+            {
+                numbers += !isnan(MixAngle(from, to, method, past[p]));
+            }
+        }
+    }
+    CHECK(finite == s_angles * s_angles * 5 * 6, "finite from 0 to 1, whatever the ends");
+    CHECK(numbers == s_angles * s_angles * 5 * 4, "never NaN past them");
+    int exact = 0;
+    for (int32_t method = mtwn_angleRaw; method <= mtwn_angleDecreasing; ++method)
+    {
+        exact += MixAngle(0x1.0p1023, -0x1.0p1023, method, 0.0) == 0x1.0p1023 &&
+                 MixAngle(0x1.0p1023, -0x1.0p1023, method, 0.25) == 0x1.0p1022 &&
+                 MixAngle(0x1.0p1023, -0x1.0p1023, method, 0.5) == 0.0 &&
+                 MixAngle(0x1.0p1023, -0x1.0p1023, method, 1.0) == -0x1.0p1023;
+    }
+    CHECK(exact == 5, "the line between them, no turn added");
+}
+
 int main(void)
 {
+    TestAnglesFarApart();
     TestAngleFarProgress();
     TestHalfTurns();
     TestFarExtrapolation();

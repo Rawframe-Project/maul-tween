@@ -645,9 +645,11 @@ MTWN_NODISCARD static bool CheckTrack(const mtwnTrackDef* def, const mtwnKeyfram
     {
         return false;
     }
-    for (uint32_t i = 0; def->kind == mtwn_valueRotation && i < count; ++i)
+    // What a mix refuses of a keyframe, found before one is written.
+    for (uint32_t i = 0; mixed && i < count; ++i)
     {
-        if (IsZero4(keyframes[i].value))
+        mtwnVec4 v = keyframes[i].value;
+        if (def->kind == mtwn_valueColor ? !(v.w >= 0.0f && v.w <= 1.0f) : IsZero4(v))
         {
             return false;
         }
@@ -709,9 +711,9 @@ MTWN_NOINLINE mtwnResult mtwnMakeTrackWork(mtwnKeyframe* keyframes, uint32_t cou
     {
         return mtwn_errorInvalid;
     }
-    // Only the longest way between equal rotations refuses a mix: each is
-    // tried before anything is written, so a refusal leaves the keyframes
-    // and the mixes as they were.
+    // Of keyframes that passed, only the longest way between equal
+    // rotations refuses a mix: each is tried before anything is written, so
+    // a refusal leaves the keyframes and the mixes as they were.
     for (uint32_t i = 0; def->kind == mtwn_valueRotation &&
                          def->rotationPath == mtwn_rotationLongest && i + 1 < count;
          ++i)
@@ -750,10 +752,9 @@ MTWN_NOINLINE mtwnResult mtwnMakeTrackWork(mtwnKeyframe* keyframes, uint32_t cou
                                            (mtwnQuat){b.x, b.y, b.z, b.w}, def->rotationPath,
                                            &mixesOut[i].rotation);
         }
-        if (made != mtwn_success)
-        {
-            return mtwn_errorInvalid;
-        }
+        MTWN_ASSERT(made == mtwn_success);
+        // Read where the assertion compiles out too.
+        (void)made;
     }
     mtwnTrack track = {{0}, mixed ? mixesOut : NULL, def->kind};
     mtwnResult result = MakePathOf(keyframes, count, s_kindChannels[def->kind], def->alpha,

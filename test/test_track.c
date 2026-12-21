@@ -258,9 +258,21 @@ static void TestColors(void)
     double lengths[3];
     CHECK(mtwnMakeTrack(keys, 3, &def, lengths, mixes, &track) == mtwn_errorInvalid,
           "no constant speed");
-    keys[2].value.w = 1.5f;
-    CHECK(mtwnMakeTrack(keys, 3, &def, NULL, mixes, &track) == mtwn_errorInvalid, "alpha past 1");
-    keys[2].value.w = 0.5f;
+    // Alphas outside 0 to 1 at any keyframe, the last too: refused before
+    // the mixes of the segments before it are written.
+    const float outside[3] = {1.5f, -0.5f, -0x1.0p-149f};
+    for (int i = 0; i < 9; ++i)
+    {
+        mtwnSegmentMix kept[2];
+        memset(kept, 0x5A, sizeof kept);
+        memcpy(mixes, kept, sizeof kept);
+        float alpha = keys[i / 3].value.w;
+        keys[i / 3].value.w = outside[i % 3];
+        CHECK(mtwnMakeTrack(keys, 3, &def, NULL, mixes, &track) == mtwn_errorInvalid,
+              "an alpha outside 0 to 1");
+        CHECK(memcmp(mixes, kept, sizeof kept) == 0, "its refusal leaves the mixes as they were");
+        keys[i / 3].value.w = alpha;
+    }
     keys[0].kind = mtwn_segmentCatmullRom;
     CHECK(mtwnMakeTrack(keys, 3, &def, NULL, mixes, &track) == mtwn_errorInvalid,
           "no color splines");
