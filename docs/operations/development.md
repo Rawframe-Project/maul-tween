@@ -136,4 +136,4 @@ Always pass `-max_total_time`, and stop what you started. A crash becomes a test
 
 ## Shared family files
 
-The files listed in [AGENTS.md](../../AGENTS.md) are synced from the organization's `.github` repository. A change to one is made there first, then taken here with `python3 ../../.github/maul/family_sync.py --write maul-tween`; `--check maul-tween` reports any difference.
+Every file that also exists under `maul/files/` in the organization's `.github` repository, and the renamed ones its `maul/libraries.txt` names for this library, is synced from there. A change to one is made there first, then taken here with `python3 ../../.github/maul/family_sync.py --write maul-tween`; `--check maul-tween` reports any difference.
