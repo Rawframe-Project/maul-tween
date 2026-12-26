@@ -9,10 +9,22 @@ built against another minor version's headers is refused with
 
 ## [1.3.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.1...v1.3.2) (2026-12-26)
 
+This release fixes four results that broke what the headers promise: three where two finite numbers lie so far apart that their difference passes the doubles, and a color track's refusal that wrote its mixes ([#396](https://github.com/Rawframe-Project/maul-tween/pull/396)). The API and the ABI are unchanged.
+
+### Changed
+
+- Results change only where the difference of two finite inputs, outputs or angles passes the largest double, about 1.8e308. Every other value, velocity and event record is the same bits.
+  - **Who sees it.** Hosts that give `mtwnMakeLinearPointsEasing`, `mtwnFitLinearEasing` or `mtwnMixAngle` numbers of opposite signs near the ends of the doubles' range. Angle tracks and transitions hold floats, so none of theirs change.
+- The clips guide says when a stagger's offsets fall below its start: with an easing that goes below 0, such as a back or elastic in, whatever the spacing's sign. A transition refuses such an offset as its delay ([#394](https://github.com/Rawframe-Project/maul-tween/pull/394)).
+- The players guide and the headers say when a control shows: a seek, a sweep, a finish or a cancel changes the player at once, and its targets at the next update, which may come at the same host time. The guide had said "at once" for all of it; the behavior is the same as before ([#400](https://github.com/Rawframe-Project/maul-tween/pull/400)).
+- Getting started gives the commands for Windows, through the preset `windows-clang-cl`; a plain `cmake -B build` picks MSVC's `cl` there, which the build refuses ([#400](https://github.com/Rawframe-Project/maul-tween/pull/400)).
 
 ### Fixed
 
-* handle ends past the doubles apart and refused color alphas ([#396](https://github.com/Rawframe-Project/maul-tween/issues/396)) ([998f9c2](https://github.com/Rawframe-Project/maul-tween/commit/998f9c239ef8a8a8efbb74df99dfc7e2975d6c17))
+- `mtwnMakeLinearPointsEasing` spreads the points without inputs evenly between neighbors that far apart. It gave them infinite inputs, so the easing was flat and a transition or a clip refused it ([#396](https://github.com/Rawframe-Project/maul-tween/pull/396)).
+- `mtwnFitLinearEasing` refuses a host easing that is infinite between two ends that far apart. It returned `mtwn_success` with two points that do not fit it. A straight line between such ends is now fitted by those two points alone ([#396](https://github.com/Rawframe-Project/maul-tween/pull/396)).
+- `mtwnMixAngle` between angles that far apart gives the end exactly at progress 1 and a finite angle from 0 to 1, with no turn added. It gave NaN or an infinity ([#396](https://github.com/Rawframe-Project/maul-tween/pull/396)).
+- `mtwnMakeTrack` leaves `mixesOut` as it was when it refuses a color's alpha outside 0 to 1. For the third keyframe or a later one it had already written the mixes before it ([#396](https://github.com/Rawframe-Project/maul-tween/pull/396)).
 
 ## [1.3.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.0...v1.3.1) (2026-12-05)
 
