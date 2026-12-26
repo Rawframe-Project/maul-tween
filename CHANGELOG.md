@@ -7,6 +7,13 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.3.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.1...v1.3.2) (2026-12-26)
+
+
+### Fixed
+
+* handle ends past the doubles apart and refused color alphas ([#396](https://github.com/Rawframe-Project/maul-tween/issues/396)) ([998f9c2](https://github.com/Rawframe-Project/maul-tween/commit/998f9c239ef8a8a8efbb74df99dfc7e2975d6c17))
+
 ## [1.3.1](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.0...v1.3.1) (2026-12-05)
 
 This release fixes the order of a node's start and end records where it is passed over at one time, which 1.3.0 got wrong ([#390](https://github.com/Rawframe-Project/maul-tween/pull/390)). No value, velocity, count or time changes. The API and the ABI are unchanged.
