@@ -19,14 +19,16 @@ ctest --test-dir build
 cmake --install build --prefix /path/to/prefix
 ```
 
-On Windows, `cmake -B build` picks MSVC's `cl`, which the build refuses. Use the preset `windows-clang-cl`, which selects `clang-cl` and builds in `out/windows-clang-cl`:
+On Windows, `cmake -B build` picks MSVC's `cl`, which the build refuses. Select `clang-cl` with `-T ClangCL`, and name the configuration on the later commands:
 
 ```sh
-cmake --preset windows-clang-cl
-cmake --build --preset windows-clang-cl
-ctest --preset windows-clang-cl
-cmake --install out/windows-clang-cl --config Release --prefix C:/path/to/prefix
+cmake -B build -T ClangCL
+cmake --build build --config Release
+ctest --test-dir build -C Release
+cmake --install build --config Release --prefix C:/path/to/prefix
 ```
+
+To work on the library, use the preset `windows-clang-cl`, which also makes warnings errors, as CI does.
 
 Then, from CMake:
 
