@@ -30,7 +30,7 @@ playing = mtwnClipPlayer_SetRate(context, intro, -1.0); // backwards
 playing = mtwnClipPlayer_Play(context, intro);
 ```
 
-A player plays, pauses, reverses, finishes, cancels and seeks by time, by progress (`mtwnClipPlayer_SeekProgress`) or to a label of the clip's root (`mtwnClipPlayer_SeekLabel`). A play that needs a start time takes the next update's, as Web Animations' pending play waits for the ready time; pause, seek, finish and cancel take effect at once. `mtwnClipPlayer_GetState` reads its time, rate, duration and play state (idle, running, paused, finished).
+A player plays, pauses, reverses, finishes, cancels and seeks by time, by progress (`mtwnClipPlayer_SeekProgress`) or to a label of the clip's root (`mtwnClipPlayer_SeekLabel`). A play that needs a start time takes the next update's, as Web Animations' pending play waits for the ready time; pause, seek, sweep, finish and cancel change the player at once. Its targets are written only by an update: after a seek, a sweep, a finish or a cancel they keep the values of the last one until the next, which may come at the same host time. `mtwnClipPlayer_GetState` reads its time, rate, duration and play state (idle, running, paused, finished).
 
 A player not kept commits what it fills forward as its targets' bases when it finishes, and frees itself, its id stale. A kept player stays, finished, to be played again. A slot the bindings leave out plays on nothing.
 

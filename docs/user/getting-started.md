@@ -19,6 +19,15 @@ ctest --test-dir build
 cmake --install build --prefix /path/to/prefix
 ```
 
+On Windows, `cmake -B build` picks MSVC's `cl`, which the build refuses. Use the preset `windows-clang-cl`, which selects `clang-cl` and builds in `out/windows-clang-cl`:
+
+```sh
+cmake --preset windows-clang-cl
+cmake --build --preset windows-clang-cl
+ctest --preset windows-clang-cl
+cmake --install out/windows-clang-cl --config Release --prefix C:/path/to/prefix
+```
+
 Then, from CMake:
 
 ```cmake

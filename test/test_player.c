@@ -218,6 +218,45 @@ static void TestSeeks(void)
     mtwnDestroyContext(f.context);
 }
 
+// A target's value now, and after an update at the same host time.
+static bool Shows(Fixture* f, float now, float updated)
+{
+    mtwnVec4 value;
+    CHECK(mtwnTarget_GetValue(f->context, f->target, &value) == mtwn_success, "read");
+    bool kept = value.x == now;
+    Update(f, 1.0);
+    CHECK(mtwnTarget_GetValue(f->context, f->target, &value) == mtwn_success, "read");
+    return kept && value.x == updated;
+}
+
+// The controls move the player at once, and only an update writes its
+// target: until one, at the same host time too, the target keeps the value
+// of the last. The track goes from 0 to 1 over 2 s and does not fill.
+static void TestTargetsWaitForTheUpdate(void)
+{
+    Fixture f = Make(false, 64);
+    mtwnPlayerId p = Player(&f, true, 1.0);
+    Update(&f, 0.0);
+    Update(&f, 1.0);
+    CHECK(mtwnClipPlayer_Seek(f.context, p, 0.5) == mtwn_success && State(&f, p).currentTime == 0.5,
+          "sought, the player there");
+    CHECK(Shows(&f, 0.5f, 0.25f), "its target there after an update");
+    CHECK(mtwnClipPlayer_Sweep(f.context, p, 1.5) == mtwn_success &&
+              State(&f, p).currentTime == 1.5,
+          "swept");
+    CHECK(Shows(&f, 0.25f, 0.75f), "the same after a sweep");
+    CHECK(mtwnClipPlayer_Finish(f.context, p) == mtwn_success && State(&f, p).currentTime == 2.0,
+          "finished");
+    CHECK(Shows(&f, 0.75f, 0.0f), "and a finish");
+    CHECK(mtwnClipPlayer_Seek(f.context, p, 1.0) == mtwn_success, "back into range");
+    CHECK(Shows(&f, 0.0f, 0.5f), "shown again");
+    CHECK(mtwnClipPlayer_Cancel(f.context, p) == mtwn_success &&
+              State(&f, p).state == mtwn_playIdle,
+          "canceled");
+    CHECK(Shows(&f, 0.5f, 0.0f), "and a cancel");
+    mtwnDestroyContext(f.context);
+}
+
 static void TestFinishReverse(void)
 {
     Fixture f = Make(false, 64);
@@ -1336,6 +1375,7 @@ int main(int argc, char** argv)
     TestPlayPause();
     TestPauseAtRate();
     TestSeeks();
+    TestTargetsWaitForTheUpdate();
     TestFinishReverse();
     TestRateAfterTheEnd();
     TestOracle();
