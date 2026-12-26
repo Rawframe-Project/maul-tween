@@ -17,7 +17,7 @@ This release fixes four results that broke what the headers promise: three where
   - **Who sees it.** Hosts that give `mtwnMakeLinearPointsEasing`, `mtwnFitLinearEasing` or `mtwnMixAngle` numbers of opposite signs near the ends of the doubles' range. Angle tracks and transitions hold floats, so none of theirs change.
 - The clips guide says when a stagger's offsets fall below its start: with an easing that goes below 0, such as a back or elastic in, whatever the spacing's sign. A transition refuses such an offset as its delay ([#394](https://github.com/Rawframe-Project/maul-tween/pull/394)).
 - The players guide and the headers say when a control shows: a seek, a sweep, a finish or a cancel changes the player at once, and its targets at the next update, which may come at the same host time. The guide had said "at once" for all of it; the behavior is the same as before ([#400](https://github.com/Rawframe-Project/maul-tween/pull/400)).
-- Getting started gives the commands for Windows, through the preset `windows-clang-cl`; a plain `cmake -B build` picks MSVC's `cl` there, which the build refuses ([#400](https://github.com/Rawframe-Project/maul-tween/pull/400)).
+- Getting started gives the commands for Windows, with `-T ClangCL`; a plain `cmake -B build` picks MSVC's `cl` there, which the build refuses. The preset `windows-clang-cl`, which makes warnings errors, is for work on the library ([#400](https://github.com/Rawframe-Project/maul-tween/pull/400)).
 
 ### Fixed
 
