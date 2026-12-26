@@ -106,7 +106,7 @@ It is also a pkg-config module, `maul-tween`. Your own code can be C17 or C++17.
 
 ## Maul Tween or GSAP?
 
-[GSAP](https://github.com/greensock/GSAP) is the animation library many people know from the web. Maul Tween's tests compare its timings, positions and staggers with GSAP's own output, and [the guide](docs/user/clips.md#positions) says how to port a timeline.
+[GSAP](https://github.com/greensock/GSAP/tree/3.15.0) is the animation library many people know from the web. Maul Tween's tests compare its timings, positions and staggers with the output of GSAP 3.15.0, and [the guide](docs/user/clips.md#positions) says how to port a timeline.
 
 | Choose Maul Tween if you need | Choose GSAP if you need |
 |---|---|
@@ -123,7 +123,7 @@ It is also a pkg-config module, `maul-tween`. Your own code can be C17 or C++17.
 - **Touch**: flings that slow down, land on a page or bounce at the end, the rubber band, punch and shake.
 - **Values**: numbers, vectors, colors, angles, rotations, integers, sizes by ratio, smooth zoom and pan, and paths at constant speed.
 - **Reduced motion**: one switch finishes every movement that has an end, and keeps what you mark as essential.
-- **Memory**: fixed sizes from your own allocator, set up once. An update allocates nothing.
+- **Memory**: from your own allocator, in one block for the context and one for each clip you make. An update allocates nothing.
 - **Threads**: the library starts none, and can spread its work over your own task system.
 
 Curves, springs and colors also work alone, with no setup at all.
