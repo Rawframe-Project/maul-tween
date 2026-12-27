@@ -9,15 +9,26 @@ built against another minor version's headers is refused with
 
 ## [1.4.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.2...v1.4.0) (2026-12-27)
 
+This release names the projects whose code parts of the library follow, brings their license texts, and replaces a rule that came from GSAP's source ([#402](https://github.com/Rawframe-Project/maul-tween/issues/402)).
+
+- **Results change for one input.** An elastic easing with an amplitude below 1 gives another curve. Every other value, velocity and event record is the same bits.
+- **If you pass the library on,** as source or inside a program, pass on `LICENSE` and the seven texts in `LICENSES/` with it. That goes for every earlier release too: they hold the same code without the texts, and these texts fit them.
+
+The API is unchanged. As in every minor release, `MTWN_ABI_VERSION` and the shared library's SOVERSION move to 1.4, so a program built against 1.3's headers is refused with `mtwn_errorVersion` and must be rebuilt.
+
+### Changed
+
+- `mtwnMakeElasticEasing` with an amplitude `a` below 1 is amplitude 1 with the period `P - log2(a) / 5`; it was the period `P / a`. The curve swings past 1 by less the smaller the amplitude, and from a period of 4 on it only rises. The old rule came from GSAP's source, which is not open source; the easing guide and the header give the new one and its reason ([#404](https://github.com/Rawframe-Project/maul-tween/pull/404)).
+  - **Who sees it.** Hosts that make an elastic with an amplitude below 1, in any mode. With amplitude 0.5 and period 0.3 the period used is 0.5 instead of 0.6; with amplitude 0.1 it is 0.96 instead of 3. To keep the old curve, pass amplitude 1 and the period `P / a`.
+  - The shortest period, 2^-10, is still asked of the period the curve uses, so some elastics refused before are taken now, such as amplitude 0.5 with a period of 2^-12, and the smallest amplitudes with long periods. None that was taken is refused.
 
 ### Added
 
-* **easing:** let an elastic below amplitude 1 swing past 1 by less ([#404](https://github.com/Rawframe-Project/maul-tween/issues/404)) ([d4ecf50](https://github.com/Rawframe-Project/maul-tween/commit/d4ecf5023df236d753dba2b35fecd20d61b0990e))
-
+- `LICENSES/` holds the texts of Robert Penner's easing equations, WebKit, CSS Color 4, three.js, d3-shape, Daniel Lemire's FastShuffleExperiments and fdlibm. `cmake --install` puts them and `LICENSE` in `share/licenses/maul-tween/`, where no earlier package had any license text ([#403](https://github.com/Rawframe-Project/maul-tween/pull/403)).
 
 ### Fixed
 
-* credit the code that follows other projects ([#403](https://github.com/Rawframe-Project/maul-tween/issues/403)) ([c4216c5](https://github.com/Rawframe-Project/maul-tween/commit/c4216c5b5b8704760f44e10e2a7a417796666acf))
+- Every file that follows another project's code says so at its top, with that project's copyright line and license, and what is theirs and what is ours. The README and the overview list them. No result changes with this ([#403](https://github.com/Rawframe-Project/maul-tween/pull/403)).
 
 ## [1.3.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.1...v1.3.2) (2026-12-26)
 
