@@ -39,6 +39,8 @@ target_link_libraries(app PRIVATE maul-tween::maul-tween)
 
 or through pkg-config, `pkg-config --cflags --libs maul-tween`. A project can also add the source tree with `add_subdirectory`; tests, samples and benchmarks are then off by default. `MAUL_TWEEN_BUILD_SHARED=ON` builds a shared library instead of a static one.
 
+Parts of the library are altered from other projects' code. A program that ships with Maul Tween inside ships its license texts too; the package has them in `share/licenses/maul-tween/`, and the repository in `LICENSE` and `LICENSES/`.
+
 [`samples/minimal/`](../../samples/minimal) is a complete project that uses only the installed package. The other samples build with the library (`-DMAUL_TWEEN_BUILD_SAMPLES=OFF` turns them off), and each returns 0 when what it shows holds:
 
 - `sample_button`: a button's hover and press states as transitions interrupted midway, its scale on a spring, its lift and fill eased.

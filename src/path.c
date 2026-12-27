@@ -1,9 +1,23 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT AND ISC
 // Copyright (c) 2026 Sirac Ozmen
+// Copyright (c) 2010-2026 three.js authors
+// Copyright 2010-2022 Mike Bostock (d3-shape)
+//
+// Altered from three.js's CatmullRomCurve3.js and d3-shape's monotone.js.
+// Theirs: three.js's end tangents of a Catmull-Rom segment and its Hermite
+// coefficients, which it says are based on
+// http://stackoverflow.com/questions/9489736 and http://ideone.com/NoEbVM;
+// d3's slope of a monotone segment at an end, (3 s - t) / 2, and the form
+// Steffen's slope is written in.
+// Ours: the knot gaps' floor, the ends' reflected neighbors, jumps, the
+// tracks, constant speed, and everything else.
+// Their licenses are in LICENSES/MIT-threejs.txt and
+// LICENSES/ISC-d3-shape.txt.
 //
 // Paths. A Catmull-Rom segment is the
-// cubic Hermite whose end tangents Yuksel, Schaefer and Keyser give for
-// knots spaced by the chord's length to the power alpha:
+// cubic Hermite, its end tangents as three.js writes them, for knots
+// spaced by the chord's length to the power alpha, which Yuksel, Schaefer
+// and Keyser study:
 //   m1 = d12 ((P1 - P0) / d01 - (P2 - P0) / (d01 + d12) + (P2 - P1) / d12)
 //   m2 = d12 ((P2 - P1) / d12 - (P3 - P1) / (d12 + d23) + (P3 - P2) / d23)
 // with the ends' missing neighbors reflected, and each gap raised to

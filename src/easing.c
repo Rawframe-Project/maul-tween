@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sirac Ozmen
+// Copyright (c) 2001 Robert Penner
+//
+// Altered from Robert Penner's easing equations.
+// Theirs: bounce, step by step, and the formulas of the powers, sine, expo,
+// circ, back and elastic.
+// Ours: the curves on 0 to 1 alone, their ends made exact by normalizing,
+// back and circ written to keep their digits, the modes as reflections,
+// every check, and every other easing.
+// Their license is in LICENSES/MIT-penner-easing.txt.
 //
 // The easings. Each kind has one
 // native curve: Penner's in curve for most, the out curve for elastic

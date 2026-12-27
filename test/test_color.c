@@ -1,5 +1,13 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT AND LicenseRef-W3C-2023
 // Copyright (c) 2026 Sirac Ozmen
+// Copyright (c) 2025 World Wide Web Consortium (CSS Color 4)
+//
+// This software includes material copied from or derived from CSS Color
+// Module Level 4, https://www.w3.org/TR/css-color-4/, by its sample code
+// css-color-4/conversions.js (w3c/csswg-drafts at af8661b).
+// The reference is its chain from sRGB to Oklab, with its matrices, in long
+// double. Their license is in
+// LICENSES/W3C-2023-css-color-4.txt.
 //
 // Colors: the conversions
 // against conversions.js written again in long double, with its matrices

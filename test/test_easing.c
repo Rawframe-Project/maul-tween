@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sirac Ozmen
+// Copyright (c) 2001 Robert Penner
+//
+// The references for Penner's curves are his easing equations, bounce step
+// by step, in long double. Their license is in
+// LICENSES/MIT-penner-easing.txt.
 //
 // The easings against their defining formulas, written again here in
 // long double where the platform has one wider than double:
