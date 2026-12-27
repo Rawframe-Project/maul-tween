@@ -7,6 +7,18 @@ Added, Changed, Fixed, Removed and Security. The project uses
 built against another minor version's headers is refused with
 `mtwn_errorVersion`. Before 1.0.0, any release could change both.
 
+## [1.4.0](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.2...v1.4.0) (2026-12-27)
+
+
+### Added
+
+* **easing:** let an elastic below amplitude 1 swing past 1 by less ([#404](https://github.com/Rawframe-Project/maul-tween/issues/404)) ([d4ecf50](https://github.com/Rawframe-Project/maul-tween/commit/d4ecf5023df236d753dba2b35fecd20d61b0990e))
+
+
+### Fixed
+
+* credit the code that follows other projects ([#403](https://github.com/Rawframe-Project/maul-tween/issues/403)) ([c4216c5](https://github.com/Rawframe-Project/maul-tween/commit/c4216c5b5b8704760f44e10e2a7a417796666acf))
+
 ## [1.3.2](https://github.com/Rawframe-Project/maul-tween/compare/v1.3.1...v1.3.2) (2026-12-26)
 
 This release fixes four results that broke what the headers promise: three where two finite numbers lie so far apart that their difference passes the doubles, and a color track's refusal that wrote its mixes ([#396](https://github.com/Rawframe-Project/maul-tween/pull/396)). The API and the ABI are unchanged.
