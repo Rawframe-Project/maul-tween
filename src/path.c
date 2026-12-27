@@ -6,11 +6,11 @@
 // Altered from three.js's CatmullRomCurve3.js and d3-shape's monotone.js.
 // Theirs: three.js's end tangents of a Catmull-Rom segment and its Hermite
 // coefficients, which it says are based on
-// http://stackoverflow.com/questions/9489736 and http://ideone.com/NoEbVM;
-// d3's slope of a monotone segment at an end, (3 s - t) / 2, and the form
-// Steffen's slope is written in.
-// Ours: the knot gaps' floor, the ends' reflected neighbors, jumps, the
-// tracks, constant speed, and everything else.
+// http://stackoverflow.com/questions/9489736 and http://ideone.com/NoEbVM,
+// and the ends' reflected neighbors; d3's slope of a monotone segment at an
+// end, (3 s - t) / 2, and the form Steffen's slope is written in.
+// Ours: the knot gaps' floor, jumps, the tracks, constant speed, and
+// everything else.
 // Their licenses are in LICENSES/MIT-threejs.txt and
 // LICENSES/ISC-d3-shape.txt.
 //
