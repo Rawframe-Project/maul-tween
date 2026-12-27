@@ -144,4 +144,14 @@ Issues are welcome. Pull requests are accepted for issues a maintainer has appro
 
 ## License
 
-[MIT](LICENSE).
+Maul Tween is under the [MIT license](LICENSE). Parts of it are altered from other projects' code and stay under those projects' licenses too. Each file says at its top what is theirs and what is ours:
+
+- Penner's curves follow [Robert Penner's easing equations](http://robertpenner.com/easing/), copyright 2001 Robert Penner, under the [MIT license](LICENSES/MIT-penner-easing.txt).
+- The polynomial of `cubic-bezier()` follows [WebKit](https://github.com/WebKit/WebKit)'s `UnitBezier`, copyright 2008 Apple Inc., under the [BSD 2-Clause license](LICENSES/BSD-2-Clause-webkit-unitbezier.txt).
+- The color conversions and their matrices follow the sample code of [CSS Color 4](https://www.w3.org/TR/css-color-4/), copyright 2025 World Wide Web Consortium, under the [W3C Software and Document License](LICENSES/W3C-2023-css-color-4.txt).
+- Catmull-Rom segments follow [three.js](https://github.com/mrdoob/three.js), copyright 2010-2026 three.js authors, under the [MIT license](LICENSES/MIT-threejs.txt).
+- Monotone segments follow [d3-shape](https://github.com/d3/d3-shape), copyright 2010-2022 Mike Bostock, under the [ISC license](LICENSES/ISC-d3-shape.txt).
+- A stagger's random order draws as Daniel Lemire's [FastShuffleExperiments](https://github.com/lemire/FastShuffleExperiments) does, under the [Apache License 2.0](LICENSES/Apache-2.0-fastshuffleexperiments.txt).
+- The logarithm, the sine and the cosine follow [fdlibm](https://www.netlib.org/fdlibm/), copyright 1993 Sun Microsystems, Inc., under [its license](LICENSES/SunPro-fdlibm.txt).
+
+If you pass the library on, as source or inside a program, pass on `LICENSE` and the texts in [LICENSES/](LICENSES) with it. An installed package has them all in `share/licenses/maul-tween/`.

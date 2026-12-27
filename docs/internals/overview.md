@@ -59,6 +59,21 @@ The clips' players reach the update through a table of three functions that the 
 - [memory-and-contract.md](memory-and-contract.md): the block, ids, defs and versions, refusals, outputs on failure, calls back in.
 - [glossary.md](glossary.md).
 
+## Code from other projects
+
+These files are altered from other projects' code. Each opens with both copyright lines, both license identifiers, and what is theirs and what is ours; the license texts are in [`LICENSES/`](../../LICENSES).
+
+| File | Follows |
+|---|---|
+| `src/easing.c`, `test/test_easing.c` | Robert Penner's easing equations |
+| `src/css_easing.h` | WebKit's `UnitBezier.h` |
+| `src/color.c`, `src/generated/color_matrices.h`, `tools/gen_color_matrices.py`, `test/test_color.c` | CSS Color 4's `conversions.js` |
+| `src/path.c` | three.js's `CatmullRomCurve3.js`, d3-shape's `monotone.js` |
+| `src/stagger.c` | Daniel Lemire's `rangedrand.h` |
+| `src/elementary.c`, `src/elementary_float.c` | fdlibm's `e_log.c`, `k_sin.c`, `k_cos.c`; the first its `e_rem_pio2.c` too |
+
+The table of the Gauss-Kronrod rule in `src/path_length.c` is QUADPACK's `qk15`, and SplitMix64 follows Sebastiano Vigna's `splitmix64.c`, which is in the public domain. What else is named in a comment is a published method written our own way, or a behavior matched.
+
 ## Testing
 
 Every part is checked against a reference made another way: long double formulas for the math and the curves, `tools/oracle/` scripts that recompute Web Animations' timing and the crossing counts in exact rationals and the zoom in 60-digit decimals, the rival libraries run under Node, and a determinism scenario whose hash is one constant on every platform. Fuzz targets drive the public API and the values layer and compare implementations that must agree. See [development.md](../operations/development.md).

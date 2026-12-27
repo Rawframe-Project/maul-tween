@@ -1,5 +1,13 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: MIT AND Apache-2.0
 // Copyright (c) 2026 Sirac Ozmen
+//
+// Altered from cpp/rangedrand.h of Daniel Lemire's FastShuffleExperiments,
+// which names no copyright line.
+// Theirs: random_bounded_nearlydivisionless32, step by step, as
+// mtwnUniformBelow.
+// Ours: the generator it draws from, SplitMix64 written after its published
+// form, and everything else.
+// Their license is in LICENSES/Apache-2.0-fastshuffleexperiments.txt.
 //
 // Staggers. The distances' least and range, then every offset, are found
 // first, without writing, so a spread or an offset that is not finite is
