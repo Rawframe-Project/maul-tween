@@ -60,18 +60,16 @@ static bool Make(const RivalCurve* curve, mtwnEasing* easing)
 
 // The largest difference allowed from a rival's curve: rounding for the
 // curves defined alike; for elastic the normalization by the rivals' end
-// e = 1 + q 2^-10 sin(...), q the larger of a and 1 as GSAP takes an
-// amplitude below 1: the rival's g differs from g / e by |g| |e - 1| / e,
-// with |g| at most 1 + q, |e - 1| at most q 2^-10 and e at least
-// 1 - q 2^-10; for expo the normalization, 2^-10 from Penner's (tween.js),
+// e = 1 + a 2^-10 sin(...): the rival's g differs from g / e by
+// |g| |e - 1| / e, with |g| at most 1 + a, |e - 1| at most a 2^-10 and e
+// at least 1 - a 2^-10; for expo the normalization, 2^-10 from Penner's (tween.js),
 // and GSAP's own blend.
 static double Bound(const RivalCurve* curve)
 {
     if (curve->kind == rivalElastic)
     {
-        double q = curve->a < 1.0 ? 1.0 : curve->a;
-        double miss = q * 0x1.0p-10;
-        return (1.0 + q) * miss / (1.0 - miss);
+        double miss = curve->a * 0x1.0p-10;
+        return (1.0 + curve->a) * miss / (1.0 - miss);
     }
     if (curve->kind == rivalExpo)
     {

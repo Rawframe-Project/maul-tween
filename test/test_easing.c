@@ -24,6 +24,7 @@ typedef long double Wide;
 #define WIDE_COS  cosl
 #define WIDE_POW  powl
 #define WIDE_EXP2 exp2l
+#define WIDE_LOG2 log2l
 #define WIDE_SQRT sqrtl
 #define WIDE_ASIN asinl
 // The reference's own error is far below the bounds.
@@ -34,6 +35,7 @@ typedef double Wide;
 #define WIDE_COS  cos
 #define WIDE_POW  pow
 #define WIDE_EXP2 exp2
+#define WIDE_LOG2 log2
 #define WIDE_SQRT sqrt
 #define WIDE_ASIN asin
 // A double reference adds its own error: its reflections lose digits
@@ -109,7 +111,7 @@ static Wide RawWide(const Reference* r, Wide x)
         Wide period = r->b;
         if (amplitude < W(1.0))
         {
-            period /= amplitude;
+            period -= WIDE_LOG2(amplitude) / W(5.0);
             amplitude = W(1.0);
         }
         Wide shift = period / (W(2.0) * s_pi) * WIDE_ASIN(W(1.0) / amplitude);
@@ -635,8 +637,10 @@ static void TestRefusals(void)
           "a negative period");
     CHECK(mtwnMakeElasticEasing(mtwn_easeIn, 1.0, HUGE_VAL, &easing) == mtwn_errorInvalid,
           "infinite period");
-    CHECK(mtwnMakeElasticEasing(mtwn_easeIn, 1e-300, 1e10, &easing) == mtwn_errorInvalid,
-          "a period whose stretch overflows");
+    CHECK(mtwnMakeElasticEasing(mtwn_easeIn, 0.5, -0.1, &easing) == mtwn_errorInvalid &&
+              mtwnMakeElasticEasing(mtwn_easeIn, 0.5, 0.0, &easing) == mtwn_errorInvalid &&
+              mtwnMakeElasticEasing(mtwn_easeIn, 0.5, (double)NAN, &easing) == mtwn_errorInvalid,
+          "a period not above 0 that an amplitude below 1 would lengthen past 0");
     CHECK(mtwnMakeElasticEasing(mtwn_easeIn, 1.0, 1e-310, &easing) == mtwn_errorInvalid,
           "a period whose frequency overflows");
     // At amplitude 1024 the sine at the out curve's end rounds to -1 for
@@ -646,13 +650,14 @@ static void TestRefusals(void)
           "an elastic whose ends coincide");
     mtwnEasing edge;
     CHECK(mtwnMakeElasticEasing(mtwn_easeIn, 512.0, 0x1.0p-10, &edge) == mtwn_success &&
-              mtwnMakeElasticEasing(mtwn_easeIn, 0.5, 0x1.0p-11, &edge) == mtwn_success,
-          "the largest amplitude and the shortest period, stretched or not, taken");
+              mtwnMakeElasticEasing(mtwn_easeIn, 0.5, 0x1.0p-1074, &edge) == mtwn_success &&
+              mtwnMakeElasticEasing(mtwn_easeIn, 0x1.0p-1074, 0.3, &edge) == mtwn_success,
+          "the largest and smallest amplitude and the shortest period, lengthened or not, taken");
     CHECK(mtwnMakeElasticEasing(mtwn_easeIn, nextafter(512.0, HUGE_VAL), 0.3, &edge) ==
                   mtwn_errorInvalid &&
               mtwnMakeElasticEasing(mtwn_easeIn, 1.0, nextafter(0x1.0p-10, 0.0), &edge) ==
                   mtwn_errorInvalid &&
-              mtwnMakeElasticEasing(mtwn_easeIn, 0.5, nextafter(0x1.0p-11, 0.0), &edge) ==
+              mtwnMakeElasticEasing(mtwn_easeIn, nextafter(1.0, 0.0), 0x1.0p-11, &edge) ==
                   mtwn_errorInvalid,
           "past them refused");
     CHECK(mtwnMakeHostEasing(mtwn_easeIn, NULL, NULL, &easing) == mtwn_errorInvalid,
@@ -683,6 +688,71 @@ static void TestElasticZero(void)
               mtwnMakeElasticEasing(mtwn_easeOut, 1.0, 0.0, &easing) == mtwn_errorInvalid &&
               mtwnMakeElasticEasing(mtwn_easeOut, 1.0, 0.3, &easing) == mtwn_success,
           "amplitude or period 0 refused");
+}
+
+// An elastic's highest value over 1001 even progresses, and whether it
+// never falls between them.
+static double ElasticPeak(double amplitude, double period, bool* rises)
+{
+    mtwnEasing easing;
+    if (mtwnMakeElasticEasing(mtwn_easeOut, amplitude, period, &easing) != mtwn_success)
+    {
+        return (double)NAN;
+    }
+    double peak = 0.0;
+    double before = 0.0;
+    *rises = true;
+    for (int i = 0; i <= 1000; ++i)
+    {
+        double value = EaseAt(&easing, (double)i / 1000.0, false);
+        *rises = *rises && value >= before;
+        before = value;
+        peak = value > peak ? value : peak;
+    }
+    return peak;
+}
+
+// An elastic with an amplitude a below 1 starts at 0 and ends at 1 as every
+// other, and half its period P - log2(a) / 5 in is a 2^(-5 P) above 1, before
+// it is normalized by its end: a times what amplitude 1 is half of P in.
+static void TestElasticBelowOne(void)
+{
+    static const double amplitudes[] = {0.99, 0.75, 0.5, 0.2, 0.1};
+    int ends = 0;
+    double worst = 0.0;
+    for (int i = 0; i < 5; ++i)
+    {
+        double a = amplitudes[i];
+        double period = 0.3 - log2(a) / 5.0;
+        mtwnEasing easing;
+        CHECK(mtwnMakeElasticEasing(mtwn_easeOut, a, 0.3, &easing) == mtwn_success, "made");
+        ends += EaseAt(&easing, 0.0, false) == 0.0 && EaseAt(&easing, 1.0, false) == 1.0 &&
+                EaseAt(&easing, 0x1.0p-30, false) < 0x1.0p-25;
+        double end = 1.0 - 0x1.0p-10 * cos(2.0 * (double)s_pi / period);
+        double error = fabs(EaseAt(&easing, 0.5 * period, false) * end - 1.0 - a * exp2(-1.5));
+        worst = error > worst ? error : worst;
+    }
+    CHECK(ends == 5, "amplitudes below 1 start at 0 with no jump and end at 1");
+    CHECK(worst <= 0x1.0p-49, "the swing half a period in is the amplitude's share");
+
+    // The peak falls with the amplitude, from amplitude 1's on.
+    bool rises = false;
+    double before = ElasticPeak(1.0, 0.3, &rises);
+    CHECK(fabs(ElasticPeak(nextafter(1.0, 0.0), 0.3, &rises) - before) <= 0x1.0p-49,
+          "the curves meet at amplitude 1");
+    int falls = 0;
+    for (int i = 0; i < 5; ++i)
+    {
+        double peak = ElasticPeak(amplitudes[i], 0.3, &rises);
+        falls += peak < before && !rises;
+        before = peak;
+    }
+    CHECK(falls == 5, "a smaller amplitude swings less past 1");
+    // 0.3 - log2(a) / 5 is 3.3 at a = 2^-15, its peak still inside, and 4.1
+    // at 2^-19.
+    CHECK(ElasticPeak(0x1.0p-15, 0.3, &rises) > 1.0 && !rises, "at a period of 3.3 it still falls");
+    CHECK(ElasticPeak(0x1.0p-19, 0.3, &rises) == 1.0 && rises, "from a period of 4 on it rises");
+    CHECK(ElasticPeak(0x1.0p-1074, 0.3, &rises) == 1.0 && rises, "at the smallest amplitude too");
 }
 
 // A linear() sample where its line crosses 0 and the sum cancels: one of
@@ -1065,6 +1135,7 @@ int main(int argc, char** argv)
     }
     s_finer = dense ? 10 : 1;
     TestElasticZero();
+    TestElasticBelowOne();
     TestForgedPenner();
     TestForgedOthers();
     TestLinearRunEnd();
